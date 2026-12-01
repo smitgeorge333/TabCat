@@ -5,14 +5,44 @@
   if (window.top !== window.self) return;
   if (!globalThis.TabCatSprites) return;
 
-  const CONTENT_VERSION = '1.1.2';
-  const existingHost = document.getElementById('tabcat-shadow-host');
-  if (existingHost) {
-    if (existingHost.dataset.version === CONTENT_VERSION) return;
-    existingHost.remove();
+  const CONTENT_VERSION = '1.2.0.5';
+  const TAB_INSTANCE_ID = Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+  const existingHosts = Array.from(document.querySelectorAll('#tabcat-shadow-host'));
+  if (
+    existingHosts.length === 1 &&
+    existingHosts[0].dataset.version === CONTENT_VERSION &&
+    document.documentElement &&
+    document.documentElement.dataset.tabcatInstance === existingHosts[0].dataset.instanceId
+  ) {
+    return;
+  }
+  existingHosts.forEach((el) => el.remove());
+  if (document.documentElement) {
+    document.documentElement.dataset.tabcatInstance = TAB_INSTANCE_ID;
   }
 
-  const { renderFrame, renderMouse, renderEmptyBox, renderTrampoline, renderCatBed, FRAMES, GRID_W, GRID_H } = globalThis.TabCatSprites;
+  function isInstanceAlive() {
+    return Boolean(document.documentElement && document.documentElement.dataset.tabcatInstance === TAB_INSTANCE_ID);
+  }
+
+  const {
+    renderFrame,
+    renderMouse,
+    renderEmptyBox,
+    renderTrampoline,
+    renderCatBed,
+    renderScratchPost,
+    renderBowl,
+    renderAquarium,
+    renderSkateboard,
+    renderLaptop,
+    renderTreasureMound,
+    renderHouseExterior,
+    renderHouseInterior,
+    FRAMES,
+    GRID_W,
+    GRID_H
+  } = globalThis.TabCatSprites;
   const i18n = globalThis.TabCatI18n;
 
   function tr(key, vars) {
@@ -73,6 +103,161 @@
     .tabcat-canvas.ghost-glow {
       opacity: 0.78;
       filter: drop-shadow(0 0 8px rgba(130, 230, 255, 0.85));
+    }
+
+    .tabcat-canvas.lava-glow {
+      filter: drop-shadow(0 0 7px rgba(255, 90, 31, 0.75));
+    }
+
+    .tabcat-canvas.holo-glow {
+      opacity: 0.84;
+      filter: drop-shadow(0 0 8px rgba(0, 245, 212, 0.85)) drop-shadow(0 0 2px rgba(232, 121, 249, 0.7));
+      animation: tabcat-holo-flicker 2.4s ease-in-out infinite;
+    }
+
+    .tabcat-canvas.dark-halo {
+      filter: drop-shadow(0 0 10px rgba(255, 214, 120, 0.55));
+    }
+
+    .tabcat-sunbeam {
+      position: fixed;
+      bottom: 0;
+      width: 118px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(255, 232, 130, 0.52) 0%, rgba(255, 210, 90, 0.18) 55%, rgba(255, 210, 90, 0) 78%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .tabcat-sunbeam.active { opacity: 1; }
+
+    .tabcat-house {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: auto;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      display: none;
+      will-change: transform;
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.24));
+    }
+    .tabcat-house.active { display: block; }
+    .tabcat-house.dragging { cursor: grabbing; }
+    .tabcat-house canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .tabcat-house-cam {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      width: 260px;
+      height: 185px;
+      background: #1a1523;
+      border: 2.5px solid #471e0d;
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 20;
+    }
+    .tabcat-house-cam.active { display: flex; }
+    .tabcat-cam-header {
+      height: 24px;
+      background: #2c203b;
+      color: #fff5eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: move;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+    .tabcat-cam-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tabcat-cam-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 6px #ef4444;
+      animation: tabcat-rec-blink 1.4s ease-in-out infinite;
+    }
+    @keyframes tabcat-rec-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .tabcat-cam-close {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .tabcat-cam-close:hover { color: #ffffff; }
+    .tabcat-cam-body {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #14101c;
+    }
+    .tabcat-cam-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .tabcat-cam-handle {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      z-index: 5;
+      touch-action: none;
+    }
+    .tabcat-cam-handle.nw { top: 0; left: 0; cursor: nwse-resize; }
+    .tabcat-cam-handle.ne { top: 0; right: 0; cursor: nesw-resize; }
+    .tabcat-cam-handle.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+    .tabcat-cam-handle.se { bottom: 0; right: 0; cursor: nwse-resize; }
+    .tabcat-cam-handle.se::after {
+      content: '';
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 6px;
+      height: 6px;
+      border-right: 2px solid rgba(255, 245, 235, 0.7);
+      border-bottom: 2px solid rgba(255, 245, 235, 0.7);
+    }
+
+    @keyframes tabcat-holo-flicker {
+      0%, 100% { opacity: 0.84; }
+      48% { opacity: 0.92; }
+      50% { opacity: 0.66; }
+      52% { opacity: 0.88; }
     }
 
     .tabcat-note {
@@ -380,6 +565,7 @@
   const host = document.createElement('div');
   host.id = 'tabcat-shadow-host';
   host.dataset.version = CONTENT_VERSION;
+  host.dataset.instanceId = TAB_INSTANCE_ID;
   host.setAttribute(
     'style',
     [
@@ -495,12 +681,127 @@
   bedEl.appendChild(bedCanvas);
   renderCatBed(bedCanvas);
 
+  // Scratching post on floor
+  const scratchEl = document.createElement('div');
+  scratchEl.className = 'tabcat-prop';
+  const scratchCanvas = document.createElement('canvas');
+  scratchCanvas.width = 48;
+  scratchCanvas.height = 64;
+  scratchEl.appendChild(scratchCanvas);
+  renderScratchPost(scratchCanvas, 0);
+
+  // Food & water bowl on floor
+  const bowlEl = document.createElement('div');
+  bowlEl.className = 'tabcat-prop';
+  const bowlCanvas = document.createElement('canvas');
+  bowlCanvas.width = 56;
+  bowlCanvas.height = 28;
+  bowlEl.appendChild(bowlCanvas);
+  renderBowl(bowlCanvas, 0);
+
+  // Mini aquarium on floor
+  const aquaEl = document.createElement('div');
+  aquaEl.className = 'tabcat-prop';
+  const aquaCanvas = document.createElement('canvas');
+  aquaCanvas.width = 64;
+  aquaCanvas.height = 44;
+  aquaEl.appendChild(aquaCanvas);
+  renderAquarium(aquaCanvas, 0);
+
+  // Skateboard on floor
+  const skateEl = document.createElement('div');
+  skateEl.className = 'tabcat-prop';
+  const skateCanvas = document.createElement('canvas');
+  skateCanvas.width = 72;
+  skateCanvas.height = 24;
+  skateEl.appendChild(skateCanvas);
+  renderSkateboard(skateCanvas, 0);
+
+  // Mini laptop on floor
+  const laptopEl = document.createElement('div');
+  laptopEl.className = 'tabcat-prop';
+  const laptopCanvas = document.createElement('canvas');
+  laptopCanvas.width = 64;
+  laptopCanvas.height = 40;
+  laptopEl.appendChild(laptopCanvas);
+  renderLaptop(laptopCanvas, 0);
+
+  // Warm floor sunbeam patch (optional ambient feature)
+  const sunbeamEl = document.createElement('div');
+  sunbeamEl.className = 'tabcat-sunbeam';
+
+  // Secret GitHub treasure mounds (left & right)
+  const moundLeftEl = document.createElement('div');
+  moundLeftEl.className = 'tabcat-prop';
+  moundLeftEl.style.pointerEvents = 'none';
+  const moundLeftCanvas = document.createElement('canvas');
+  moundLeftCanvas.width = 56;
+  moundLeftCanvas.height = 32;
+  moundLeftEl.appendChild(moundLeftCanvas);
+
+  const moundRightEl = document.createElement('div');
+  moundRightEl.className = 'tabcat-prop';
+  moundRightEl.style.pointerEvents = 'none';
+  const moundRightCanvas = document.createElement('canvas');
+  moundRightCanvas.width = 56;
+  moundRightCanvas.height = 32;
+  moundRightEl.appendChild(moundRightCanvas);
+
+  // Cozy Cat Cottage on floor (unlocked via Secret Bank Vault!)
+  const houseEl = document.createElement('div');
+  houseEl.className = 'tabcat-house';
+  const houseCanvas = document.createElement('canvas');
+  houseCanvas.width = 144;
+  houseCanvas.height = 126;
+  houseEl.appendChild(houseCanvas);
+
+  // Live Movable & 4-Corner Resizable Cat-Cam PiP Window
+  const houseCamEl = document.createElement('div');
+  houseCamEl.className = 'tabcat-house-cam';
+  const camHeader = document.createElement('div');
+  camHeader.className = 'tabcat-cam-header';
+  const camLive = document.createElement('span');
+  camLive.className = 'tabcat-cam-live';
+  const camDot = document.createElement('span');
+  camDot.className = 'tabcat-cam-dot';
+  const camTitleText = document.createElement('span');
+  camTitleText.textContent = 'LIVE • Cat House';
+  camLive.appendChild(camDot);
+  camLive.appendChild(camTitleText);
+  const camCloseBtn = document.createElement('button');
+  camCloseBtn.type = 'button';
+  camCloseBtn.className = 'tabcat-cam-close';
+  camCloseBtn.textContent = '✕';
+  camCloseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    chrome.storage.local.set({ houseCamEnabled: false });
+  });
+  camHeader.appendChild(camLive);
+  camHeader.appendChild(camCloseBtn);
+
+  const camBody = document.createElement('div');
+  camBody.className = 'tabcat-cam-body';
+  const camCanvas = document.createElement('canvas');
+  camCanvas.className = 'tabcat-cam-canvas';
+  camCanvas.width = 320;
+  camCanvas.height = 208;
+  camBody.appendChild(camCanvas);
+
+  houseCamEl.appendChild(camHeader);
+  houseCamEl.appendChild(camBody);
+  ['nw', 'ne', 'sw', 'se'].forEach((dir) => {
+    const h = document.createElement('div');
+    h.className = `tabcat-cam-handle ${dir}`;
+    h.dataset.dir = dir;
+    houseCamEl.appendChild(h);
+  });
+
   // Toy exit banner
   const toyBanner = document.createElement('button');
   toyBanner.type = 'button';
   toyBanner.className = 'tabcat-toy-banner';
   toyBanner.addEventListener('click', () => {
-    chrome.storage.local.set({ yarnMode: false, activeToy: 'none' });
+    chrome.storage.local.set({ yarnMode: false, activeToy: 'none', activeProps: [] });
   });
 
   // Mini-kitten buddy
@@ -523,17 +824,52 @@
   actor.appendChild(canvas);
 
   layer.appendChild(yarnSvg);
+  layer.appendChild(sunbeamEl);
+  layer.appendChild(moundLeftEl);
+  layer.appendChild(moundRightEl);
   layer.appendChild(laserDot);
   layer.appendChild(mouseEl);
   layer.appendChild(boxEl);
   layer.appendChild(trampEl);
   layer.appendChild(bedEl);
+  layer.appendChild(scratchEl);
+  layer.appendChild(bowlEl);
+  layer.appendChild(aquaEl);
+  layer.appendChild(skateEl);
+  layer.appendChild(laptopEl);
+  layer.appendChild(houseEl);
+  layer.appendChild(houseCamEl);
   layer.appendChild(toyBanner);
   layer.appendChild(kittenEl);
   layer.appendChild(actor);
   shadow.appendChild(layer);
 
+  let instanceCleanedUp = false;
+  let envTimerRef = null;
+  let storageChangeListenerRef = null;
+
+  function cleanupDeadInstance() {
+    if (instanceCleanedUp) return;
+    instanceCleanedUp = true;
+    try { host.remove(); } catch (_) {}
+    if (envTimerRef) { clearInterval(envTimerRef); envTimerRef = null; }
+    if (storageChangeListenerRef) {
+      try { chrome.storage.onChanged.removeListener(storageChangeListenerRef); } catch (_) {}
+      storageChangeListenerRef = null;
+    }
+    try { clearAllSilentBlockedEffects(); } catch (_) {}
+  }
+
   function ensureMounted() {
+    if (!isInstanceAlive()) {
+      cleanupDeadInstance();
+      return;
+    }
+    // Guarantee no duplicate hosts exist in DOM
+    const allHosts = document.querySelectorAll('#tabcat-shadow-host');
+    allHosts.forEach((el) => {
+      if (el !== host) el.remove();
+    });
     if (!host.isConnected && document.documentElement) {
       document.documentElement.appendChild(host);
     }
@@ -551,6 +887,18 @@
   let trampHeight = 28;
   let bedWidth = 72;
   let bedHeight = 28;
+  let scratchWidth = 48;
+  let scratchHeight = 64;
+  let bowlWidth = 56;
+  let bowlHeight = 28;
+  let aquaWidth = 64;
+  let aquaHeight = 44;
+  let skateWidth = 72;
+  let skateHeight = 24;
+  let laptopWidth = 64;
+  let laptopHeight = 40;
+  let houseWidth = 128;
+  let houseHeight = 112;
 
   function applyCatScale(scale) {
     const s = Math.max(2, Math.min(5, Math.round(Number(scale) || 3)));
@@ -606,8 +954,70 @@
     bedCanvas.width = bedWidth;
     bedCanvas.height = bedHeight;
     renderCatBed(bedCanvas);
+
+    scratchWidth = 12 * propPx;
+    scratchHeight = 16 * propPx;
+    scratchEl.style.width = `${scratchWidth}px`;
+    scratchEl.style.height = `${scratchHeight}px`;
+    scratchCanvas.style.width = `${scratchWidth}px`;
+    scratchCanvas.style.height = `${scratchHeight}px`;
+    scratchCanvas.width = scratchWidth;
+    scratchCanvas.height = scratchHeight;
+    renderScratchPost(scratchCanvas, 0);
+
+    bowlWidth = 14 * propPx;
+    bowlHeight = 7 * propPx;
+    bowlEl.style.width = `${bowlWidth}px`;
+    bowlEl.style.height = `${bowlHeight}px`;
+    bowlCanvas.style.width = `${bowlWidth}px`;
+    bowlCanvas.style.height = `${bowlHeight}px`;
+    bowlCanvas.width = bowlWidth;
+    bowlCanvas.height = bowlHeight;
+    renderBowl(bowlCanvas, 0);
+
+    aquaWidth = 16 * propPx;
+    aquaHeight = 11 * propPx;
+    aquaEl.style.width = `${aquaWidth}px`;
+    aquaEl.style.height = `${aquaHeight}px`;
+    aquaCanvas.style.width = `${aquaWidth}px`;
+    aquaCanvas.style.height = `${aquaHeight}px`;
+    aquaCanvas.width = aquaWidth;
+    aquaCanvas.height = aquaHeight;
+    renderAquarium(aquaCanvas, 0);
+
+    skateWidth = 18 * propPx;
+    skateHeight = 6 * propPx;
+    skateEl.style.width = `${skateWidth}px`;
+    skateEl.style.height = `${skateHeight}px`;
+    skateCanvas.style.width = `${skateWidth}px`;
+    skateCanvas.style.height = `${skateHeight}px`;
+    skateCanvas.width = skateWidth;
+    skateCanvas.height = skateHeight;
+    renderSkateboard(skateCanvas, 0);
+
+    laptopWidth = 16 * propPx;
+    laptopHeight = 10 * propPx;
+    laptopEl.style.width = `${laptopWidth}px`;
+    laptopEl.style.height = `${laptopHeight}px`;
+    laptopCanvas.style.width = `${laptopWidth}px`;
+    laptopCanvas.style.height = `${laptopHeight}px`;
+    laptopCanvas.width = laptopWidth;
+    laptopCanvas.height = laptopHeight;
+    renderLaptop(laptopCanvas, 0);
+  }
+
+  function applyHouseScale(scale, isCatInside = false) {
+    const hs = Math.max(1.5, Math.min(5, Number(scale) || 3));
+    houseWidth = Math.round(48 * hs);
+    houseHeight = Math.round(42 * hs);
+    houseEl.style.width = `${houseWidth}px`;
+    houseEl.style.height = `${houseHeight}px`;
+    houseCanvas.width = houseWidth;
+    houseCanvas.height = houseHeight;
+    renderHouseExterior(houseCanvas, Boolean(isCatInside), 0);
   }
   applyCatScale(3);
+  applyHouseScale(3, false);
 
   function getFloorY() {
     const vh = window.innerHeight || 700;
@@ -619,16 +1029,47 @@
     lang: 'en',
     catName: '',
     color: 'ginger',
+    eyeColor: 'default',
     equippedHat: 'none',
     equippedSweater: 'none',
     equippedAccessory: 'none',
     visible: true,
     silentMode: false,
+    personality: 'balanced',
+    enableSunbeam: true,
+    enableDarkReaction: true,
+    enableScrollWind: true,
+    enableOverloadSweat: true,
+    enableMusicVibe: true,
+    isDarkPage: false,
+    syncCatPosition: false,
+    syncPropsPosition: false,
+    lastPosBroadcastTs: 0,
+    lastBroadcastX: -9999,
+    lastBroadcastY: -9999,
     hiddenDomains: [],
     allowFreeDrag: false,
     allowFreeRoam: false,
     yarnMode: false,
-    activeToy: 'none', // 'none' | 'laser' | 'mouse' | 'box'
+    activeToy: 'none', // cursor toy: 'none' | 'laser' | 'mouse'
+    activeProps: [], // Room Builder: up to 3 simultaneous floor props!
+    ownedEmotes: [],
+    githubTreasureFound: false,
+    hasHouse: false,
+    houseEnabled: true,
+    houseScale: 3,
+    houseCamEnabled: false,
+    catAtHome: false,
+    houseWallpaper: 'cozy_wood',
+    houseFurniture: [],
+    houseCamRect: { x: 24, y: 24, w: 260, h: 185 },
+    goingHome: false,
+    backflipStartTs: 0,
+    backflipUntilTs: 0,
+    backflipBaseY: getFloorY(),
+    pendingWalkPixels: 0,
+    lastWalkReportTs: Date.now(),
+    yarnActiveAccumSec: 0,
     hasKitten: false,
     kittenEnabled: false,
     catnipUntilTs: 0,
@@ -768,6 +1209,280 @@
     catSleepingInBed: false
   };
 
+  // Scratching post, bowl, aquarium, skateboard & laptop prop states
+  const toyScratch = {
+    x: Math.floor(initialWidth * 0.32),
+    y: (window.innerHeight || 700) - scratchHeight - 2,
+    isDragging: false, dragMoved: false, dragOffsetX: 0, dragOffsetY: 0
+  };
+  const toyBowl = {
+    x: Math.floor(initialWidth * 0.38),
+    y: (window.innerHeight || 700) - bowlHeight - 2,
+    isDragging: false, dragMoved: false, dragOffsetX: 0, dragOffsetY: 0
+  };
+  const toyAqua = {
+    x: Math.floor(initialWidth * 0.34),
+    y: (window.innerHeight || 700) - aquaHeight - 2,
+    isDragging: false, dragMoved: false, dragOffsetX: 0, dragOffsetY: 0
+  };
+  const toySkate = {
+    x: Math.floor(initialWidth * 0.40),
+    y: (window.innerHeight || 700) - skateHeight - 2,
+    vx: 0,
+    wheelPhase: 0,
+    catRiding: false,
+    isDragging: false, dragMoved: false, dragOffsetX: 0, dragOffsetY: 0
+  };
+  const toyLaptop = {
+    x: Math.floor(initialWidth * 0.36),
+    y: (window.innerHeight || 700) - laptopHeight - 2,
+    isDragging: false, dragMoved: false, dragOffsetX: 0, dragOffsetY: 0
+  };
+
+  // Ambient sunbeam state
+  const sunbeam = {
+    active: false,
+    x: Math.floor(initialWidth * 0.52),
+    untilTs: 0,
+    nextSpawnTs: Date.now() + 22000
+  };
+
+  // On-page Cozy Cottage + Indoor Cat AI state
+  const houseProp = {
+    x: Math.max(20, Math.floor(initialWidth * 0.12)),
+    y: (window.innerHeight || 700) - houseHeight - 2,
+    isDragging: false, dragMoved: false, dragOffsetX: 0, dragOffsetY: 0
+  };
+  const indoorCat = {
+    xNorm: 0.5,
+    yNorm: 0.55,
+    targetX: 0.5,
+    targetY: 0.55,
+    facingLeft: false,
+    mode: 'sit',
+    modeUntil: Date.now() + 3000,
+    frameIdx: 0,
+    lastFrameTs: 0
+  };
+
+  function applyCamRect() {
+    const vw = window.innerWidth || 1000;
+    const vh = window.innerHeight || 700;
+    const w = Math.max(180, Math.min(Math.min(560, vw - 24), Math.round(state.houseCamRect.w || 260)));
+    const h = Math.max(130, Math.min(Math.min(380, vh - 24), Math.round(state.houseCamRect.h || 185)));
+    const x = Math.max(8, Math.min(vw - w - 8, Math.round(state.houseCamRect.x ?? 24)));
+    const y = Math.max(8, Math.min(vh - h - 8, Math.round(state.houseCamRect.y ?? 24)));
+    state.houseCamRect = { x, y, w, h };
+    houseCamEl.style.left = `${x}px`;
+    houseCamEl.style.top = `${y}px`;
+    houseCamEl.style.width = `${w}px`;
+    houseCamEl.style.height = `${h}px`;
+  }
+
+  function updateHouseUI() {
+    const canShow = isEffectivelyVisible();
+    const showHouse = canShow && state.hasHouse && state.houseEnabled;
+    const showCam = canShow && state.hasHouse && state.houseCamEnabled;
+    houseEl.classList.toggle('active', showHouse);
+    houseCamEl.classList.toggle('active', showCam);
+    actor.style.display = (state.hasHouse && state.catAtHome) ? 'none' : '';
+    camTitleText.textContent = tr('houseCamTitle');
+    if (showCam) applyCamRect();
+  }
+
+  // Draggable Cottage (click to call cat inside or release cat outside!)
+  houseEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    houseProp.isDragging = true;
+    houseProp.dragMoved = false;
+    houseProp.dragOffsetX = e.clientX - houseProp.x;
+    houseProp.dragOffsetY = e.clientY - houseProp.y;
+    houseEl.classList.add('dragging');
+    houseEl.setPointerCapture(e.pointerId);
+  });
+  houseEl.addEventListener('pointermove', (e) => {
+    if (!houseProp.isDragging) return;
+    const nx = e.clientX - houseProp.dragOffsetX;
+    const ny = state.allowFreeDrag ? (e.clientY - houseProp.dragOffsetY) : houseProp.y;
+    if (Math.abs(nx - houseProp.x) > 4 || Math.abs(ny - houseProp.y) > 4) houseProp.dragMoved = true;
+    const vw = window.innerWidth || 1000;
+    const vh = window.innerHeight || 700;
+    houseProp.x = Math.max(8, Math.min(vw - houseWidth - 8, nx));
+    if (state.allowFreeDrag) houseProp.y = Math.max(12, Math.min(vh - houseHeight - 2, ny));
+  });
+  const endHousePropDrag = (e) => {
+    if (!houseProp.isDragging) return;
+    houseProp.isDragging = false;
+    houseEl.classList.remove('dragging');
+    try { houseEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (!houseProp.dragMoved && state.hasHouse) {
+      if (state.catAtHome) {
+        // Pop cat back out of the cottage door!
+        state.catAtHome = false;
+        state.goingHome = false;
+        state.x = Math.max(12, Math.min((window.innerWidth || 1000) - catWidth - 12, houseProp.x + houseWidth * 0.55));
+        state.y = Math.min(getFloorY(), houseProp.y + houseHeight - catHeight);
+        state.mode = 'happy';
+        state.modeUntil = Date.now() + 2200;
+        applySquashImpulse(0.86, 1.18);
+        chrome.storage.local.set({ catAtHome: false });
+        updateHouseUI();
+        showBubble(tr('phraseLeaveHome'), 2800);
+      } else {
+        // Call cat to walk to the cottage door and go inside!
+        state.goingHome = true;
+        walkToProp(houseProp.x + houseWidth * 0.65, houseProp.y + houseHeight, 9000);
+        showBubble(tr('phraseGoHome'), 2600);
+      }
+    } else if (houseProp.dragMoved) {
+      broadcastPropsPosition();
+    }
+  };
+  houseEl.addEventListener('pointerup', endHousePropDrag);
+  houseEl.addEventListener('pointercancel', endHousePropDrag);
+
+  // Movable & 4-Corner Resizable Cat-Cam Drag/Resize Engine!
+  const camDrag = { mode: null, dir: '', startX: 0, startY: 0, startRect: null };
+  camHeader.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target === camCloseBtn) return;
+    camDrag.mode = 'move';
+    camDrag.startX = e.clientX;
+    camDrag.startY = e.clientY;
+    camDrag.startRect = { ...state.houseCamRect };
+    camHeader.setPointerCapture(e.pointerId);
+  });
+  houseCamEl.querySelectorAll('.tabcat-cam-handle').forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      camDrag.mode = 'resize';
+      camDrag.dir = handle.dataset.dir || 'se';
+      camDrag.startX = e.clientX;
+      camDrag.startY = e.clientY;
+      camDrag.startRect = { ...state.houseCamRect };
+      handle.setPointerCapture(e.pointerId);
+    });
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!camDrag.mode || !camDrag.startRect) return;
+    const dx = e.clientX - camDrag.startX;
+    const dy = e.clientY - camDrag.startY;
+    const r = camDrag.startRect;
+    if (camDrag.mode === 'move') {
+      state.houseCamRect.x = r.x + dx;
+      state.houseCamRect.y = r.y + dy;
+    } else if (camDrag.mode === 'resize') {
+      let nx = r.x, ny = r.y, nw = r.w, nh = r.h;
+      if (camDrag.dir.includes('e')) nw = r.w + dx;
+      if (camDrag.dir.includes('s')) nh = r.h + dy;
+      if (camDrag.dir.includes('w')) { nw = r.w - dx; nx = r.x + (r.w - Math.max(180, Math.min(560, nw))); }
+      if (camDrag.dir.includes('n')) { nh = r.h - dy; ny = r.y + (r.h - Math.max(130, Math.min(380, nh))); }
+      state.houseCamRect = { x: nx, y: ny, w: nw, h: nh };
+    }
+    applyCamRect();
+  });
+  const endCamDrag = () => {
+    if (!camDrag.mode) return;
+    camDrag.mode = null;
+    chrome.storage.local.set({ houseCamRect: state.houseCamRect });
+  };
+  window.addEventListener('pointerup', endCamDrag);
+  window.addEventListener('pointercancel', endCamDrag);
+
+  // Secret GitHub TabCat Repo Treasure Hunt state machine
+  const isTabCatGithubRepo =
+    (location.hostname || '').toLowerCase() === 'github.com' &&
+    (location.pathname || '').toLowerCase().startsWith('/smitgeorge333/tabcat');
+
+  const treasureHunt = {
+    stage: 'idle', // 'idle' | 'sniff' | 'walk_left' | 'dig_left' | 'celebrate_left' | 'walk_right' | 'dig_right' | 'done'
+    stageUntil: 0,
+    leftX: Math.max(40, Math.floor((window.innerWidth || 1000) * 0.18)),
+    rightX: Math.max(220, Math.floor((window.innerWidth || 1000) * 0.76)),
+    leftActive: false,
+    rightActive: false,
+    lastSparkleTs: 0
+  };
+
+  function startBackflipEmote(durationMs = 1150) {
+    const now = Date.now();
+    state.mode = 'backflip';
+    state.frameIdx = 0;
+    state.targetX = null;
+    state.targetY = null;
+    state.backflipBaseY = state.y;
+    state.backflipStartTs = now;
+    state.backflipUntilTs = now + durationMs;
+    state.modeUntil = now + durationMs + 300;
+    applySquashImpulse(0.82, 1.22);
+  }
+
+  function startEmotePose(emoteId) {
+    const now = Date.now();
+    state.targetX = null;
+    state.targetY = null;
+    state.vx = 0;
+    state.vy = 0;
+    state.frameIdx = 0;
+    if (emoteId === 'backflip') {
+      startBackflipEmote(1150);
+    } else {
+      state.mode = emoteId;
+      state.modeUntil = now + (emoteId === 'loaf' ? 5200 : 3800);
+      applySquashImpulse(1.08, 0.92);
+    }
+  }
+
+  function startGithubTreasureHunt() {
+    if (!isTabCatGithubRepo || state.githubTreasureFound || treasureHunt.stage !== 'idle') return;
+    const vw = window.innerWidth || 1000;
+    const vh = window.innerHeight || 700;
+    treasureHunt.leftX = Math.max(36, Math.min(vw - 140, Math.floor(vw * 0.18)));
+    treasureHunt.rightX = Math.max(treasureHunt.leftX + 140, Math.min(vw - 96, Math.floor(vw * 0.76)));
+    treasureHunt.leftActive = true;
+    treasureHunt.rightActive = true;
+    moundLeftEl.style.width = '56px';
+    moundLeftEl.style.height = '32px';
+    moundRightEl.style.width = '56px';
+    moundRightEl.style.height = '32px';
+    moundLeftEl.style.transform = `translate3d(${treasureHunt.leftX}px, ${vh - 34}px, 0)`;
+    moundRightEl.style.transform = `translate3d(${treasureHunt.rightX}px, ${vh - 34}px, 0)`;
+    moundLeftEl.classList.add('active');
+    moundRightEl.classList.add('active');
+
+    treasureHunt.stage = 'sniff';
+    treasureHunt.stageUntil = Date.now() + 2600;
+    state.mode = 'sniff';
+    state.frameIdx = 0;
+    state.targetX = null;
+    state.targetY = null;
+    state.modeUntil = treasureHunt.stageUntil;
+    showBubble(tr('phraseTreasureSniff'), 3400);
+  }
+
+  function isPropActive(propId) {
+    return (Array.isArray(state.activeProps) && state.activeProps.includes(propId)) || state.activeToy === propId;
+  }
+
+  function detectDarkPage() {
+    try {
+      const bg = getComputedStyle(document.body || document.documentElement).backgroundColor;
+      const m = bg && bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return false;
+      if (m[4] !== undefined && Number(m[4]) === 0) return false;
+      const lum = (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255;
+      return lum < 0.28;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function updateDarkHalo() {
+    state.isDarkPage = detectDarkPage();
+    const shouldGlow = state.enableDarkReaction && state.isDarkPage && state.color !== 'ghost' && state.color !== 'lava' && state.color !== 'holo';
+    canvas.classList.toggle('dark-halo', shouldGlow);
+  }
+
   let bubbleTimer = null;
   const activeEffectTimers = new Set();
 
@@ -803,6 +1518,173 @@
     if (state.silentMode) {
       clearAllSilentBlockedEffects();
     }
+  }
+
+  function broadcastCatPosition(force = false) {
+    if (!isInstanceAlive() || !state.syncCatPosition) return;
+    if (!force && document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    const movedEnough = Math.hypot(state.x - state.lastBroadcastX, state.y - state.lastBroadcastY) >= 4;
+    if (!force && (now - state.lastPosBroadcastTs < 180 || !movedEnough)) return;
+
+    const vw = window.innerWidth || 1000;
+    const maxX = Math.max(12, vw - catWidth - 12);
+    const floorY = getFloorY();
+    const xNorm = maxX > 12 ? Math.max(0, Math.min(1, (state.x - 12) / (maxX - 12))) : 0.5;
+    const yNorm = floorY > 12 ? Math.max(0, Math.min(1, (state.y - 12) / (floorY - 12))) : 1;
+
+    let targetXNorm = null;
+    let targetYNorm = null;
+    if (state.targetX !== null) {
+      targetXNorm = maxX > 12 ? Math.max(0, Math.min(1, (state.targetX - 12) / (maxX - 12))) : 0.5;
+      const ty = state.targetY !== null ? state.targetY : floorY;
+      targetYNorm = floorY > 12 ? Math.max(0, Math.min(1, (ty - 12) / (floorY - 12))) : 1;
+    }
+
+    state.lastPosBroadcastTs = now;
+    state.lastBroadcastX = state.x;
+    state.lastBroadcastY = state.y;
+
+    chrome.storage.local.set({
+      syncedCatPos: {
+        x: Math.round(state.x),
+        y: Math.round(state.y),
+        xNorm,
+        yNorm,
+        vx: Math.round(state.vx || 0),
+        vy: Math.round(state.vy || 0),
+        targetXNorm,
+        targetYNorm,
+        mode: state.mode,
+        frameIdx: state.frameIdx,
+        modeRemainingMs: Math.max(0, Math.min(60000, (state.modeUntil || now) - now)),
+        facingLeft: state.facingLeft,
+        ts: now,
+        src: TAB_INSTANCE_ID
+      }
+    });
+  }
+
+  function applySyncedCatPosition(pos) {
+    if (!isInstanceAlive() || !state.syncCatPosition || !pos || pos.src === TAB_INSTANCE_ID || state.isDragging) return;
+    const vw = window.innerWidth || 1000;
+    const maxX = Math.max(12, vw - catWidth - 12);
+    const floorY = getFloorY();
+
+    if (typeof pos.xNorm === 'number') {
+      state.x = 12 + pos.xNorm * Math.max(0, maxX - 12);
+    } else if (typeof pos.x === 'number') {
+      state.x = pos.x;
+    }
+
+    if (state.allowFreeDrag || state.allowFreeRoam) {
+      if (typeof pos.yNorm === 'number') {
+        state.y = 12 + pos.yNorm * Math.max(0, floorY - 12);
+      } else if (typeof pos.y === 'number') {
+        state.y = pos.y;
+      }
+    } else {
+      state.y = floorY;
+    }
+
+    if (typeof pos.facingLeft === 'boolean') state.facingLeft = pos.facingLeft;
+
+    // Preserve active animation, velocity & walking destination across tabs!
+    const syncableModes = [
+      'sit', 'idle', 'walk', 'happy', 'pet', 'eat', 'yawn', 'sleep', 'focus',
+      'music', 'groom', 'stretch', 'dance', 'roll', 'loaf', 'blep', 'backflip'
+    ];
+    if (pos.mode && syncableModes.includes(pos.mode)) {
+      state.mode = pos.mode;
+      if (typeof pos.frameIdx === 'number') state.frameIdx = pos.frameIdx;
+      const elapsed = Math.max(0, Date.now() - (pos.ts || Date.now()));
+      const remain = Math.max(600, (pos.modeRemainingMs || 2500) - elapsed);
+      state.modeUntil = Date.now() + remain;
+      if (pos.mode === 'backflip' && state.backflipUntilTs < Date.now()) {
+        startBackflipEmote(Math.min(1150, remain));
+      }
+    }
+
+    if (pos.mode === 'walk' && typeof pos.targetXNorm === 'number') {
+      state.targetX = 12 + pos.targetXNorm * Math.max(0, maxX - 12);
+      state.targetY = (state.allowFreeDrag || state.allowFreeRoam) && typeof pos.targetYNorm === 'number'
+        ? 12 + pos.targetYNorm * Math.max(0, floorY - 12)
+        : floorY;
+      state.vx = typeof pos.vx === 'number' ? pos.vx : 0;
+      state.vy = typeof pos.vy === 'number' ? pos.vy : 0;
+    } else {
+      state.vx = 0;
+      state.vy = 0;
+      state.targetX = null;
+      state.targetY = null;
+    }
+
+    state.lastBroadcastX = state.x;
+    state.lastBroadcastY = state.y;
+    clampPosition();
+    actor.style.transform = `translate3d(${state.x.toFixed(1)}px, ${state.y.toFixed(1)}px, 0)`;
+  }
+
+  function broadcastPropsPosition() {
+    if (!state.syncPropsPosition) return;
+    const vw = window.innerWidth || 1000;
+    const vh = window.innerHeight || 700;
+    const normProp = (prop, w, h) => ({
+      x: Math.round(prop.x),
+      y: Math.round(prop.y),
+      xNorm: vw > w + 24 ? Math.max(0, Math.min(1, (prop.x - 12) / (vw - w - 24))) : 0.4,
+      yNorm: vh > h + 20 ? Math.max(0, Math.min(1, (prop.y - 16) / (vh - h - 18))) : 1
+    });
+
+    chrome.storage.local.set({
+      syncedPropsPos: {
+        box: normProp(toyBox, boxWidth, boxHeight),
+        trampoline: normProp(toyTramp, trampWidth, trampHeight),
+        bed: normProp(toyBed, bedWidth, bedHeight),
+        scratchpost: normProp(toyScratch, scratchWidth, scratchHeight),
+        bowl: normProp(toyBowl, bowlWidth, bowlHeight),
+        aquarium: normProp(toyAqua, aquaWidth, aquaHeight),
+        skateboard: normProp(toySkate, skateWidth, skateHeight),
+        laptop: normProp(toyLaptop, laptopWidth, laptopHeight),
+        house: normProp(houseProp, houseWidth, houseHeight),
+        ts: Date.now(),
+        src: TAB_INSTANCE_ID
+      }
+    });
+  }
+
+  function applySyncedPropsPosition(props) {
+    if (!state.syncPropsPosition || !props || props.src === TAB_INSTANCE_ID) return;
+    const vw = window.innerWidth || 1000;
+    const vh = window.innerHeight || 700;
+    const applyOne = (target, data, w, h) => {
+      if (!data || target.isDragging) return;
+      if (typeof data.xNorm === 'number') {
+        target.x = 12 + data.xNorm * Math.max(0, vw - w - 24);
+      } else if (typeof data.x === 'number') {
+        target.x = data.x;
+      }
+      if (state.allowFreeDrag) {
+        if (typeof data.yNorm === 'number') {
+          target.y = 16 + data.yNorm * Math.max(0, vh - h - 18);
+        } else if (typeof data.y === 'number') {
+          target.y = data.y;
+        }
+      } else {
+        target.y = vh - h - 2;
+      }
+    };
+
+    applyOne(toyBox, props.box, boxWidth, boxHeight);
+    applyOne(toyTramp, props.trampoline, trampWidth, trampHeight);
+    applyOne(toyBed, props.bed, bedWidth, bedHeight);
+    applyOne(toyScratch, props.scratchpost, scratchWidth, scratchHeight);
+    applyOne(toyBowl, props.bowl, bowlWidth, bowlHeight);
+    applyOne(toyAqua, props.aquarium, aquaWidth, aquaHeight);
+    if (!toySkate.catRiding) applyOne(toySkate, props.skateboard, skateWidth, skateHeight);
+    applyOne(toyLaptop, props.laptop, laptopWidth, laptopHeight);
+    applyOne(houseProp, props.house, houseWidth, houseHeight);
+    clampPosition();
   }
 
   // Spring-damped Squash & Stretch helpers
@@ -889,9 +1771,14 @@
     const isYarn = canShow && state.yarnMode;
     const isLaser = canShow && state.activeToy === 'laser';
     const isMouse = canShow && state.activeToy === 'mouse';
-    const isBox = canShow && state.activeToy === 'box';
-    const isTramp = canShow && state.activeToy === 'trampoline';
-    const isBed = canShow && state.activeToy === 'bed';
+    const isBox = canShow && isPropActive('box');
+    const isTramp = canShow && isPropActive('trampoline');
+    const isBed = canShow && isPropActive('bed');
+    const isScratch = canShow && isPropActive('scratchpost');
+    const isBowl = canShow && isPropActive('bowl');
+    const isAqua = canShow && isPropActive('aquarium');
+    const isSkate = canShow && isPropActive('skateboard');
+    const isLaptop = canShow && isPropActive('laptop');
 
     yarnSvg.classList.toggle('active', isYarn);
     laserDot.classList.toggle('active', isLaser);
@@ -899,15 +1786,27 @@
     boxEl.classList.toggle('active', isBox && !toyBox.catInside);
     trampEl.classList.toggle('active', isTramp);
     bedEl.classList.toggle('active', isBed);
+    scratchEl.classList.toggle('active', isScratch);
+    bowlEl.classList.toggle('active', isBowl);
+    aquaEl.classList.toggle('active', isAqua);
+    skateEl.classList.toggle('active', isSkate);
+    laptopEl.classList.toggle('active', isLaptop);
 
-    const anyToy = isYarn || isLaser || isMouse || isBox || isTramp || isBed;
+    const anyToy = isYarn || isLaser || isMouse || isBox || isTramp || isBed || isScratch || isBowl || isAqua || isSkate || isLaptop;
     toyBanner.classList.toggle('active', anyToy);
     if (isYarn) toyBanner.textContent = tr('yarnBanner');
     else if (isLaser) toyBanner.textContent = tr('laserBanner');
     else if (isMouse) toyBanner.textContent = tr('mouseBanner');
-    else if (isBox) toyBanner.textContent = tr('boxBanner');
+    else if (Array.isArray(state.activeProps) && state.activeProps.length > 1) {
+      toyBanner.textContent = `🪑 ${state.activeProps.length}/3 • Esc`;
+    } else if (isBox) toyBanner.textContent = tr('boxBanner');
     else if (isTramp) toyBanner.textContent = tr('trampolineBanner');
     else if (isBed) toyBanner.textContent = tr('bedBanner');
+    else if (isScratch) toyBanner.textContent = tr('scratchpostBanner');
+    else if (isBowl) toyBanner.textContent = tr('bowlBanner');
+    else if (isAqua) toyBanner.textContent = tr('aquariumBanner');
+    else if (isSkate) toyBanner.textContent = tr('skateboardBanner');
+    else if (isLaptop) toyBanner.textContent = tr('laptopBanner');
 
     kittenEl.classList.toggle('active', canShow && state.hasKitten && state.kittenEnabled);
   }
@@ -971,6 +1870,8 @@
 
     if (!toyBox.dragMoved && state.activeToy === 'box') {
       walkToProp(toyBox.x + boxWidth / 2, toyBox.y + boxHeight, 8000);
+    } else if (toyBox.dragMoved) {
+      broadcastPropsPosition();
     }
   }
   boxEl.addEventListener('pointerup', endBoxDrag);
@@ -1010,6 +1911,8 @@
     try { trampEl.releasePointerCapture(e.pointerId); } catch (_) {}
     if (!toyTramp.dragMoved && state.activeToy === 'trampoline') {
       walkToProp(toyTramp.x + trampWidth / 2, toyTramp.y + trampHeight, 8000);
+    } else if (toyTramp.dragMoved) {
+      broadcastPropsPosition();
     }
   }
   trampEl.addEventListener('pointerup', endTrampDrag);
@@ -1054,10 +1957,72 @@
     if (!toyBed.dragMoved && state.activeToy === 'bed') {
       toyBed.catSleepingInBed = false;
       walkToProp(toyBed.x + bedWidth / 2, toyBed.y + bedHeight, 8000);
+    } else if (toyBed.dragMoved) {
+      broadcastPropsPosition();
     }
   }
   bedEl.addEventListener('pointerup', endBedDrag);
   bedEl.addEventListener('pointercancel', endBedDrag);
+
+  // Reusable drag & click-to-summon binder for new interactive props
+  function bindInteractivePropDrag(el, propState, toyId, getW, getH, onClickSummon) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      propState.isDragging = true;
+      propState.dragMoved = false;
+      propState.dragOffsetX = e.clientX - propState.x;
+      propState.dragOffsetY = e.clientY - propState.y;
+      el.classList.add('dragging');
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!propState.isDragging) return;
+      const nx = e.clientX - propState.dragOffsetX;
+      const ny = state.allowFreeDrag ? (e.clientY - propState.dragOffsetY) : propState.y;
+      if (Math.abs(nx - propState.x) > 4 || Math.abs(ny - propState.y) > 4) {
+        propState.dragMoved = true;
+        if (toyId === 'skateboard') { toySkate.catRiding = false; toySkate.vx = 0; }
+      }
+      const vw = window.innerWidth || 1000;
+      const vh = window.innerHeight || 700;
+      const w = getW();
+      const h = getH();
+      propState.x = Math.max(12, Math.min(vw - w - 12, nx));
+      if (state.allowFreeDrag) {
+        propState.y = Math.max(16, Math.min(vh - h - 2, ny));
+      }
+    });
+    const endFn = (e) => {
+      if (!propState.isDragging) return;
+      propState.isDragging = false;
+      el.classList.remove('dragging');
+      try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (!propState.dragMoved && isPropActive(toyId)) {
+        onClickSummon();
+      } else if (propState.dragMoved) {
+        broadcastPropsPosition();
+      }
+    };
+    el.addEventListener('pointerup', endFn);
+    el.addEventListener('pointercancel', endFn);
+  }
+
+  bindInteractivePropDrag(scratchEl, toyScratch, 'scratchpost', () => scratchWidth, () => scratchHeight, () => {
+    walkToProp(toyScratch.x - catWidth * 0.25, toyScratch.y + scratchHeight, 8000);
+  });
+  bindInteractivePropDrag(bowlEl, toyBowl, 'bowl', () => bowlWidth, () => bowlHeight, () => {
+    walkToProp(toyBowl.x - catWidth * 0.2, toyBowl.y + bowlHeight, 8000);
+  });
+  bindInteractivePropDrag(aquaEl, toyAqua, 'aquarium', () => aquaWidth, () => aquaHeight, () => {
+    walkToProp(toyAqua.x - catWidth * 0.3, toyAqua.y + aquaHeight, 8000);
+  });
+  bindInteractivePropDrag(skateEl, toySkate, 'skateboard', () => skateWidth, () => skateHeight, () => {
+    toySkate.catRiding = false;
+    walkToProp(toySkate.x + skateWidth / 2, toySkate.y + skateHeight, 8000);
+  });
+  bindInteractivePropDrag(laptopEl, toyLaptop, 'laptop', () => laptopWidth, () => laptopHeight, () => {
+    walkToProp(toyLaptop.x - catWidth * 0.2, toyLaptop.y + laptopHeight, 8000);
+  });
 
   // Temporary 3-claw scratch mark on the screen!
   function spawnClawScratch(cx, cy) {
@@ -1263,7 +2228,7 @@
   let lastScrollY = window.scrollY || 0;
   let lastScrollTs = performance.now();
   window.addEventListener('scroll', () => {
-    if (!isEffectivelyVisible()) return;
+    if (!isEffectivelyVisible() || !state.enableScrollWind) return;
     const now = performance.now();
     const curY = window.scrollY || 0;
     const dy = curY - lastScrollY;
@@ -1431,35 +2396,55 @@
     const now = Date.now();
     if (state.yarnMode || state.activeToy === 'laser' || state.activeToy === 'mouse') return;
 
-    if (state.activeToy === 'trampoline' && Math.random() < 0.65) {
-      walkToProp(toyTramp.x + trampWidth / 2, toyTramp.y + trampHeight, 9000);
+    // Room Builder: pick among all active floor props (up to 3 simultaneously!), biased by personality!
+    const roomProps = [];
+    if (isPropActive('trampoline')) roomProps.push('trampoline');
+    if (isPropActive('bed')) roomProps.push('bed');
+    if (isPropActive('box')) roomProps.push('box');
+    if (isPropActive('scratchpost')) roomProps.push('scratchpost');
+    if (isPropActive('bowl')) roomProps.push('bowl');
+    if (isPropActive('aquarium')) roomProps.push('aquarium');
+    if (isPropActive('skateboard')) roomProps.push('skateboard');
+    if (isPropActive('laptop')) roomProps.push('laptop');
+
+    if (toyBox.catInside && isPropActive('box')) {
+      toyBox.catInside = false;
+      state.mode = 'sit';
+      state.modeUntil = now + 2600;
+      updateToysUI();
+      return;
+    }
+    if (toySkate.catRiding && isPropActive('skateboard')) {
+      toySkate.catRiding = false;
+      toySkate.vx = 0;
+      state.mode = 'sit';
+      state.modeUntil = now + 2600;
+      applySquashImpulse(1.12, 0.88);
       return;
     }
 
-    if (state.activeToy === 'bed') {
-      if (toyBed.catSleepingInBed) {
-        state.mode = 'sleep';
-        state.modeUntil = now + 10000;
-        return;
-      }
-      if (Math.random() < 0.65) {
-        walkToProp(toyBed.x + bedWidth / 2, toyBed.y + bedHeight, 9000);
-        return;
-      }
+    if (roomProps.length > 0 && Math.random() < (state.personality === 'playful' ? 0.72 : 0.62)) {
+      let chosen = roomProps[Math.floor(Math.random() * roomProps.length)];
+      if (state.personality === 'lazy' && roomProps.includes('bed') && Math.random() < 0.6) chosen = 'bed';
+      else if (state.personality === 'work' && roomProps.includes('laptop') && Math.random() < 0.65) chosen = 'laptop';
+      else if (state.personality === 'curious' && roomProps.includes('aquarium') && Math.random() < 0.6) chosen = 'aquarium';
+      else if (state.personality === 'playful' && roomProps.includes('skateboard') && Math.random() < 0.55) chosen = 'skateboard';
+
+      if (chosen === 'trampoline') walkToProp(toyTramp.x + trampWidth / 2, toyTramp.y + trampHeight, 9000);
+      else if (chosen === 'bed') walkToProp(toyBed.x + bedWidth / 2, toyBed.y + bedHeight, 9000);
+      else if (chosen === 'box') walkToProp(toyBox.x + boxWidth / 2, toyBox.y + boxHeight, 9000);
+      else if (chosen === 'scratchpost') walkToProp(toyScratch.x - catWidth * 0.25, toyScratch.y + scratchHeight, 9000);
+      else if (chosen === 'bowl') walkToProp(toyBowl.x - catWidth * 0.2, toyBowl.y + bowlHeight, 9000);
+      else if (chosen === 'aquarium') walkToProp(toyAqua.x - catWidth * 0.3, toyAqua.y + aquaHeight, 9000);
+      else if (chosen === 'skateboard') walkToProp(toySkate.x + skateWidth / 2, toySkate.y + skateHeight, 9000);
+      else if (chosen === 'laptop') walkToProp(toyLaptop.x - catWidth * 0.2, toyLaptop.y + laptopHeight, 9000);
+      return;
     }
 
-    if (state.activeToy === 'box') {
-      if (toyBox.catInside) {
-        toyBox.catInside = false;
-        state.mode = 'sit';
-        state.modeUntil = now + 2600;
-        updateToysUI();
-        return;
-      }
-      if (Math.random() < 0.65) {
-        walkToProp(toyBox.x + boxWidth / 2, toyBox.y + boxHeight, 9000);
-        return;
-      }
+    // Warm sunbeam nap attraction!
+    if (state.enableSunbeam && sunbeam.active && Math.random() < (state.personality === 'lazy' ? 0.75 : 0.45)) {
+      walkToProp(sunbeam.x + 59, getFloorY() + catHeight, 8000);
+      return;
     }
 
     if (state.pendingSleepAfterStretch) {
@@ -1494,17 +2479,54 @@
     const maxX = Math.max(20, vw - catWidth - 20);
     const floorY = getFloorY();
 
-    // During Catnip Zoomies, keep zooming around!
-    const walkChance = isCatnipActive() ? 0.96 : 0.48;
+    // Occasionally decide to head inside the Cozy Cat House!
+    if (
+      state.hasHouse &&
+      state.houseEnabled &&
+      !state.catAtHome &&
+      !isCatnipActive() &&
+      Math.random() < (state.personality === 'lazy' ? 0.22 : 0.1)
+    ) {
+      state.goingHome = true;
+      walkToProp(houseProp.x + houseWidth * 0.65, houseProp.y + houseHeight, 9000);
+      showBubble(tr('phraseGoHome'), 2600);
+      return;
+    }
+
+    // Random spontaneous owned emote!
+    if (
+      Array.isArray(state.ownedEmotes) &&
+      state.ownedEmotes.length > 0 &&
+      !isCatnipActive() &&
+      Math.random() < (state.personality === 'playful' ? 0.28 : 0.18)
+    ) {
+      const picked = state.ownedEmotes[Math.floor(Math.random() * state.ownedEmotes.length)];
+      startEmotePose(picked);
+      return;
+    }
+
+    // Personality-tuned walk chance & curious cursor attraction!
+    const walkChance = isCatnipActive()
+      ? 0.96
+      : state.personality === 'playful' ? 0.68
+      : state.personality === 'lazy' ? 0.28
+      : state.personality === 'work' ? 0.34
+      : state.personality === 'curious' ? 0.60
+      : 0.48;
     const roll = Math.random();
 
     if (roll < walkChance) {
-      const minStep = isCatnipActive() ? 180 : 90;
-      const maxStep = Math.min(isCatnipActive() ? 520 : 380, maxX);
-      let nextX = state.x + (Math.random() < 0.5 ? -1 : 1) * (minStep + Math.random() * maxStep);
-      nextX = Math.max(16, Math.min(maxX, nextX));
-      if (Math.abs(nextX - state.x) < 40) {
-        nextX = state.x > maxX / 2 ? 24 : maxX - 24;
+      let nextX;
+      if (state.personality === 'curious' && Math.random() < 0.55) {
+        nextX = Math.max(16, Math.min(maxX, cursor.x - catWidth / 2));
+      } else {
+        const minStep = isCatnipActive() ? 180 : 90;
+        const maxStep = Math.min(isCatnipActive() ? 520 : 380, maxX);
+        nextX = state.x + (Math.random() < 0.5 ? -1 : 1) * (minStep + Math.random() * maxStep);
+        nextX = Math.max(16, Math.min(maxX, nextX));
+        if (Math.abs(nextX - state.x) < 40) {
+          nextX = state.x > maxX / 2 ? 24 : maxX - 24;
+        }
       }
 
       let nextY = state.allowFreeDrag ? state.y : floorY;
@@ -1562,6 +2584,12 @@
       toyBox.x = Math.max(12, Math.min(vw - boxWidth - 12, toyBox.x));
       toyTramp.x = Math.max(12, Math.min(vw - trampWidth - 12, toyTramp.x));
       toyBed.x = Math.max(12, Math.min(vw - bedWidth - 12, toyBed.x));
+      toyScratch.x = Math.max(12, Math.min(vw - scratchWidth - 12, toyScratch.x));
+      toyBowl.x = Math.max(12, Math.min(vw - bowlWidth - 12, toyBowl.x));
+      toyAqua.x = Math.max(12, Math.min(vw - aquaWidth - 12, toyAqua.x));
+      toySkate.x = Math.max(12, Math.min(vw - skateWidth - 12, toySkate.x));
+      toyLaptop.x = Math.max(12, Math.min(vw - laptopWidth - 12, toyLaptop.x));
+      houseProp.x = Math.max(8, Math.min(vw - houseWidth - 8, houseProp.x));
     }
     if (vh && vh >= catHeight + 14) {
       const floorY = getFloorY();
@@ -1569,18 +2597,31 @@
         toyBox.y = vh - boxHeight - 2;
         toyTramp.y = vh - trampHeight - 2;
         toyBed.y = vh - bedHeight - 2;
+        toyScratch.y = vh - scratchHeight - 2;
+        toyBowl.y = vh - bowlHeight - 2;
+        toyAqua.y = vh - aquaHeight - 2;
+        toySkate.y = vh - skateHeight - 2;
+        toyLaptop.y = vh - laptopHeight - 2;
+        houseProp.y = vh - houseHeight - 2;
       } else {
         toyBox.y = Math.max(16, Math.min(vh - boxHeight - 2, toyBox.y));
         toyTramp.y = Math.max(24, Math.min(vh - trampHeight - 2, toyTramp.y));
         toyBed.y = Math.max(16, Math.min(vh - bedHeight - 2, toyBed.y));
+        toyScratch.y = Math.max(16, Math.min(vh - scratchHeight - 2, toyScratch.y));
+        toyBowl.y = Math.max(16, Math.min(vh - bowlHeight - 2, toyBowl.y));
+        toyAqua.y = Math.max(16, Math.min(vh - aquaHeight - 2, toyAqua.y));
+        toySkate.y = Math.max(24, Math.min(vh - skateHeight - 2, toySkate.y));
+        toyLaptop.y = Math.max(16, Math.min(vh - laptopHeight - 2, toyLaptop.y));
+        houseProp.y = Math.max(12, Math.min(vh - houseHeight - 2, houseProp.y));
       }
       toyMouse.y = vh - 23;
-      const inFlip = Date.now() < toyTramp.flipUntil;
+      const inFlip = Date.now() < toyTramp.flipUntil || Date.now() < state.backflipUntilTs;
       if (
         !state.allowFreeDrag &&
         !state.allowFreeRoam &&
         !isCatnipActive() &&
         !inFlip &&
+        !toySkate.catRiding &&
         !(kitten.isDragging && kitten.dragMoved)
       ) {
         state.y = floorY;
@@ -1596,8 +2637,8 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (state.yarnMode || state.activeToy !== 'none')) {
-      chrome.storage.local.set({ yarnMode: false, activeToy: 'none' });
+    if (e.key === 'Escape' && (state.yarnMode || state.activeToy !== 'none' || (Array.isArray(state.activeProps) && state.activeProps.length > 0))) {
+      chrome.storage.local.set({ yarnMode: false, activeToy: 'none', activeProps: [] });
     }
   });
 
@@ -1622,6 +2663,8 @@
       toyBox.catInside = false;
       toyBed.catSleepingInBed = false;
       toyTramp.flipUntil = 0;
+      toySkate.catRiding = false;
+      toySkate.vx = 0;
       state.mode = 'held';
       updateToysUI();
     }
@@ -1654,6 +2697,7 @@
     } else {
       // Soft landing squash when released from drag
       applySquashImpulse(1.16, 0.84);
+      broadcastCatPosition(true);
       if (state.sleepStage === 'awake') {
         state.mode = state.pomodoroPhase === 'focus' ? 'focus' : 'sit';
         state.modeUntil = Date.now() + 2500;
@@ -1668,6 +2712,24 @@
   document.addEventListener('fullscreenchange', () => {
     updateVisibility();
     updateToysUI();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!isInstanceAlive()) { cleanupDeadInstance(); return; }
+    if (document.visibilityState === 'hidden') {
+      broadcastCatPosition(true);
+    } else if (document.visibilityState === 'visible') {
+      if (state.syncCatPosition || state.syncPropsPosition) {
+        chrome.storage.local.get(['syncedCatPos', 'syncedPropsPos'], (d) => {
+          if (!isInstanceAlive()) return;
+          if (state.syncCatPosition && d.syncedCatPos) applySyncedCatPosition(d.syncedCatPos);
+          if (state.syncPropsPosition && d.syncedPropsPos) applySyncedPropsPosition(d.syncedPropsPos);
+        });
+      }
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (isInstanceAlive()) broadcastCatPosition(true);
   });
 
   function handleEvent(ev) {
@@ -1688,6 +2750,9 @@
       showBubble(tr('phraseCatnip'), 3500);
       spawnHearts(4);
       chooseNextBehavior();
+    } else if (ev.type === 'emote_bought' && ev.emoteId) {
+      startEmotePose(ev.emoteId);
+      spawnHearts(2);
     } else if (ev.type === 'hat_equipped') triggerHappy(pickTr('phrasesHat'));
     else if (ev.type === 'overload_cleared') triggerHappy(tr('phraseOverloadClear'));
     else if (ev.type === 'wake_up') triggerHappy(pickTr('phrasesWakeUp'));
@@ -1711,12 +2776,34 @@
       'lang',
       'catName',
       'catColor',
+      'eyeColor',
       'equippedHat',
       'equippedSweater',
       'equippedAccessory',
       'catScale',
       'visible',
       'silentMode',
+      'personality',
+      'enableSunbeam',
+      'enableDarkReaction',
+      'enableScrollWind',
+      'enableOverloadSweat',
+      'enableMusicVibe',
+      'activeProps',
+      'ownedEmotes',
+      'githubTreasureFound',
+      'hasHouse',
+      'houseEnabled',
+      'houseScale',
+      'houseCamEnabled',
+      'catAtHome',
+      'houseWallpaper',
+      'houseFurniture',
+      'houseCamRect',
+      'syncCatPosition',
+      'syncPropsPosition',
+      'syncedCatPos',
+      'syncedPropsPos',
       'hiddenDomains',
       'allowFreeDrag',
       'allowFreeRoam',
@@ -1738,11 +2825,34 @@
       if (data.lang) state.lang = data.lang;
       if (typeof data.catName === 'string') state.catName = data.catName;
       if (data.catColor) state.color = data.catColor;
+      if (data.eyeColor) state.eyeColor = data.eyeColor;
       if (data.equippedHat) state.equippedHat = data.equippedHat;
       if (data.equippedSweater) state.equippedSweater = data.equippedSweater;
       if (data.equippedAccessory) state.equippedAccessory = data.equippedAccessory;
       if (data.catScale) applyCatScale(data.catScale);
       if (typeof data.visible === 'boolean') state.visible = data.visible;
+      state.personality = data.personality || 'balanced';
+      state.enableSunbeam = data.enableSunbeam !== false;
+      state.enableDarkReaction = data.enableDarkReaction !== false;
+      state.enableScrollWind = data.enableScrollWind !== false;
+      state.enableOverloadSweat = data.enableOverloadSweat !== false;
+      state.enableMusicVibe = data.enableMusicVibe !== false;
+      state.activeProps = Array.isArray(data.activeProps) ? data.activeProps : [];
+      state.ownedEmotes = Array.isArray(data.ownedEmotes) ? data.ownedEmotes : [];
+      state.githubTreasureFound = Boolean(data.githubTreasureFound);
+      state.hasHouse = Boolean(data.hasHouse);
+      state.houseEnabled = data.houseEnabled !== false;
+      state.houseScale = Math.max(1.5, Math.min(5, Number(data.houseScale) || 3));
+      state.catAtHome = state.houseEnabled ? Boolean(data.catAtHome) : false;
+      applyHouseScale(state.houseScale, state.catAtHome);
+      state.houseCamEnabled = Boolean(data.houseCamEnabled);
+      state.houseWallpaper = data.houseWallpaper || 'cozy_wood';
+      state.houseFurniture = Array.isArray(data.houseFurniture) ? data.houseFurniture : [];
+      if (data.houseCamRect && typeof data.houseCamRect === 'object') {
+        state.houseCamRect = { ...state.houseCamRect, ...data.houseCamRect };
+      }
+      state.syncCatPosition = Boolean(data.syncCatPosition);
+      state.syncPropsPosition = Boolean(data.syncPropsPosition);
       setSilentMode(Boolean(data.silentMode));
       if (chrome.storage.sync) {
         chrome.storage.sync.get(['silentMode'], (syncData) => {
@@ -1767,15 +2877,34 @@
       state.openTabsCount = Number(data.openTabsCount) || 1;
       state.pomodoroPhase = (data.pomodoro && data.pomodoro.phase) || 'idle';
       canvas.classList.toggle('ghost-glow', state.color === 'ghost');
+      canvas.classList.toggle('lava-glow', state.color === 'lava');
+      canvas.classList.toggle('holo-glow', state.color === 'holo');
+      updateDarkHalo();
       if (data.lastEvent && data.lastEvent.ts) {
         state.lastHandledEventTs = data.lastEvent.ts;
       }
       applyLangTexts();
       clampPosition();
+      if (state.syncCatPosition && data.syncedCatPos) {
+        applySyncedCatPosition(data.syncedCatPos);
+      }
+      if (state.syncPropsPosition && data.syncedPropsPos) {
+        applySyncedPropsPosition(data.syncedPropsPos);
+      }
       updateVisibility();
       updateToysUI();
+      updateHouseUI();
       syncEnvironmentState();
-      renderFrame(canvas, state.mode, state.frameIdx, state.color, state.facingLeft, state.equippedHat, state.equippedSweater, state.equippedAccessory);
+      renderFrame(canvas, state.mode, state.frameIdx, state.color, state.facingLeft, state.equippedHat, state.equippedSweater, state.equippedAccessory, { eyeColor: state.eyeColor });
+
+      // Secret GitHub TabCat Repo Easter Egg: sniff & dig 2 buried treasure sets!
+      if (isTabCatGithubRepo && !state.githubTreasureFound) {
+        setTimeout(() => {
+          if (document.visibilityState === 'visible' && isEffectivelyVisible()) {
+            startGithubTreasureHunt();
+          }
+        }, 1600);
+      }
 
       // Gentle morning / late-night greeting once per session
       scheduleEffectTimer(() => {
@@ -1795,7 +2924,11 @@
     }
   );
 
-  chrome.storage.onChanged.addListener((changes, areaName) => {
+  storageChangeListenerRef = (changes, areaName) => {
+    if (!isInstanceAlive()) {
+      cleanupDeadInstance();
+      return;
+    }
     if (areaName === 'sync') {
       if (changes.silentMode) {
         setSilentMode(Boolean(changes.silentMode.newValue));
@@ -1806,6 +2939,79 @@
     if (changes.silentMode) {
       setSilentMode(Boolean(changes.silentMode.newValue));
     }
+    if (changes.personality) state.personality = changes.personality.newValue || 'balanced';
+    if (changes.enableSunbeam) {
+      state.enableSunbeam = Boolean(changes.enableSunbeam.newValue);
+      if (!state.enableSunbeam) { sunbeam.active = false; sunbeamEl.classList.remove('active'); }
+    }
+    if (changes.enableDarkReaction) {
+      state.enableDarkReaction = Boolean(changes.enableDarkReaction.newValue);
+      updateDarkHalo();
+    }
+    if (changes.enableScrollWind) state.enableScrollWind = Boolean(changes.enableScrollWind.newValue);
+    if (changes.enableOverloadSweat) state.enableOverloadSweat = Boolean(changes.enableOverloadSweat.newValue);
+    if (changes.enableMusicVibe) {
+      state.enableMusicVibe = Boolean(changes.enableMusicVibe.newValue);
+      if (!state.enableMusicVibe && state.mode === 'music') state.mode = 'sit';
+    }
+    if (changes.activeProps) {
+      const nextProps = Array.isArray(changes.activeProps.newValue) ? changes.activeProps.newValue : [];
+      state.activeProps = nextProps;
+      if (!isPropActive('box')) toyBox.catInside = false;
+      if (!isPropActive('bed')) toyBed.catSleepingInBed = false;
+      if (!isPropActive('skateboard')) { toySkate.catRiding = false; toySkate.vx = 0; }
+      updateToysUI();
+    }
+    if (changes.ownedEmotes) {
+      state.ownedEmotes = Array.isArray(changes.ownedEmotes.newValue) ? changes.ownedEmotes.newValue : [];
+    }
+    if (changes.githubTreasureFound) {
+      state.githubTreasureFound = Boolean(changes.githubTreasureFound.newValue);
+    }
+    if (changes.hasHouse) { state.hasHouse = Boolean(changes.hasHouse.newValue); updateHouseUI(); }
+    if (changes.houseEnabled) {
+      state.houseEnabled = Boolean(changes.houseEnabled.newValue);
+      if (!state.houseEnabled && state.catAtHome) {
+        state.catAtHome = false;
+        state.goingHome = false;
+      }
+      updateHouseUI();
+    }
+    if (changes.houseScale) {
+      state.houseScale = Math.max(1.5, Math.min(5, Number(changes.houseScale.newValue) || 3));
+      applyHouseScale(state.houseScale, state.catAtHome);
+      clampPosition();
+    }
+    if (changes.houseCamEnabled) { state.houseCamEnabled = Boolean(changes.houseCamEnabled.newValue); updateHouseUI(); }
+    if (changes.catAtHome) {
+      state.catAtHome = Boolean(changes.catAtHome.newValue);
+      state.goingHome = false;
+      updateHouseUI();
+    }
+    if (changes.houseWallpaper) state.houseWallpaper = changes.houseWallpaper.newValue || 'cozy_wood';
+    if (changes.houseFurniture) state.houseFurniture = Array.isArray(changes.houseFurniture.newValue) ? changes.houseFurniture.newValue : [];
+    if (changes.houseCamRect && changes.houseCamRect.newValue && !camDrag.mode) {
+      state.houseCamRect = { ...state.houseCamRect, ...changes.houseCamRect.newValue };
+      applyCamRect();
+    }
+    if (changes.syncCatPosition) {
+      state.syncCatPosition = Boolean(changes.syncCatPosition.newValue);
+      if (state.syncCatPosition && document.visibilityState === 'visible') {
+        broadcastCatPosition(true);
+      }
+    }
+    if (changes.syncPropsPosition) {
+      state.syncPropsPosition = Boolean(changes.syncPropsPosition.newValue);
+      if (state.syncPropsPosition && document.visibilityState === 'visible') {
+        broadcastPropsPosition();
+      }
+    }
+    if (changes.syncedCatPos && state.syncCatPosition) {
+      applySyncedCatPosition(changes.syncedCatPos.newValue);
+    }
+    if (changes.syncedPropsPos && state.syncPropsPosition) {
+      applySyncedPropsPosition(changes.syncedPropsPos.newValue);
+    }
     if (changes.lang) {
       state.lang = changes.lang.newValue || 'en';
       applyLangTexts();
@@ -1814,6 +3020,12 @@
     if (changes.catColor) {
       state.color = changes.catColor.newValue || 'ginger';
       canvas.classList.toggle('ghost-glow', state.color === 'ghost');
+      canvas.classList.toggle('lava-glow', state.color === 'lava');
+      canvas.classList.toggle('holo-glow', state.color === 'holo');
+      updateDarkHalo();
+    }
+    if (changes.eyeColor) {
+      state.eyeColor = changes.eyeColor.newValue || 'default';
     }
     if (changes.equippedHat) state.equippedHat = changes.equippedHat.newValue || 'none';
     if (changes.equippedSweater) state.equippedSweater = changes.equippedSweater.newValue || 'none';
@@ -1831,11 +3043,13 @@
       state.visible = Boolean(changes.visible.newValue);
       updateVisibility();
       updateToysUI();
+      updateHouseUI();
     }
     if (changes.hiddenDomains) {
       state.hiddenDomains = Array.isArray(changes.hiddenDomains.newValue) ? changes.hiddenDomains.newValue : [];
       updateVisibility();
       updateToysUI();
+      updateHouseUI();
     }
     if (changes.allowFreeDrag) {
       state.allowFreeDrag = Boolean(changes.allowFreeDrag.newValue);
@@ -1859,6 +3073,11 @@
     if (changes.yarnMode) {
       state.yarnMode = Boolean(changes.yarnMode.newValue);
       if (state.yarnMode) {
+        if (state.catAtHome) {
+          state.catAtHome = false;
+          chrome.storage.local.set({ catAtHome: false });
+          updateHouseUI();
+        }
         toyBox.catInside = false;
         yarn.ballX = cursor.x;
         yarn.ballY = cursor.y + 75;
@@ -1876,6 +3095,8 @@
       toyBox.catInside = false;
       toyBed.catSleepingInBed = false;
       toyTramp.flipUntil = 0;
+      toySkate.catRiding = false;
+      toySkate.vx = 0;
       canvas.style.transform = 'rotate(0deg)';
       state.targetX = null;
       state.targetY = null;
@@ -1884,8 +3105,10 @@
       const vh = window.innerHeight || 700;
 
       if (state.activeToy === 'laser') {
+        if (state.catAtHome) { state.catAtHome = false; chrome.storage.local.set({ catAtHome: false }); updateHouseUI(); }
         if (document.visibilityState === 'visible') showBubble(tr('phraseLaser'), 2600);
       } else if (state.activeToy === 'mouse') {
+        if (state.catAtHome) { state.catAtHome = false; chrome.storage.local.set({ catAtHome: false }); updateHouseUI(); }
         toyMouse.x = Math.max(40, Math.min(vw - 90, Math.floor(vw * 0.35)));
         toyMouse.y = vh - 23;
         if (document.visibilityState === 'visible') showBubble(tr('phraseMouse'), 2600);
@@ -1904,6 +3127,31 @@
         toyBed.y = vh - bedHeight - 2;
         walkToProp(toyBed.x + bedWidth / 2, toyBed.y + bedHeight, 9000);
         if (document.visibilityState === 'visible') showBubble(tr('phraseBed'), 2600);
+      } else if (state.activeToy === 'scratchpost') {
+        toyScratch.x = Math.max(40, Math.min(vw - scratchWidth - 40, Math.floor(vw * 0.34)));
+        toyScratch.y = vh - scratchHeight - 2;
+        walkToProp(toyScratch.x - catWidth * 0.25, toyScratch.y + scratchHeight, 9000);
+        if (document.visibilityState === 'visible') showBubble(tr('phraseScratchPost'), 2600);
+      } else if (state.activeToy === 'bowl') {
+        toyBowl.x = Math.max(40, Math.min(vw - bowlWidth - 40, Math.floor(vw * 0.38)));
+        toyBowl.y = vh - bowlHeight - 2;
+        walkToProp(toyBowl.x - catWidth * 0.2, toyBowl.y + bowlHeight, 9000);
+        if (document.visibilityState === 'visible') showBubble(tr('phraseBowl'), 2600);
+      } else if (state.activeToy === 'aquarium') {
+        toyAqua.x = Math.max(40, Math.min(vw - aquaWidth - 40, Math.floor(vw * 0.36)));
+        toyAqua.y = vh - aquaHeight - 2;
+        walkToProp(toyAqua.x - catWidth * 0.3, toyAqua.y + aquaHeight, 9000);
+        if (document.visibilityState === 'visible') showBubble(tr('phraseAquarium'), 2600);
+      } else if (state.activeToy === 'skateboard') {
+        toySkate.x = Math.max(40, Math.min(vw - skateWidth - 40, Math.floor(vw * 0.40)));
+        toySkate.y = vh - skateHeight - 2;
+        walkToProp(toySkate.x + skateWidth / 2, toySkate.y + skateHeight, 9000);
+        if (document.visibilityState === 'visible') showBubble(tr('phraseSkateboard'), 2600);
+      } else if (state.activeToy === 'laptop') {
+        toyLaptop.x = Math.max(40, Math.min(vw - laptopWidth - 40, Math.floor(vw * 0.36)));
+        toyLaptop.y = vh - laptopHeight - 2;
+        walkToProp(toyLaptop.x - catWidth * 0.2, toyLaptop.y + laptopHeight, 9000);
+        if (document.visibilityState === 'visible') showBubble(tr('phraseLaptop'), 2600);
       } else if (state.activeToy === 'none') {
         state.mode = state.pomodoroPhase === 'focus' ? 'focus' : 'sit';
         state.modeUntil = Date.now() + 2000;
@@ -1945,12 +3193,12 @@
     }
     if (changes.lastEvent) handleEvent(changes.lastEvent.newValue);
     syncEnvironmentState();
-  });
+  };
+  chrome.storage.onChanged.addListener(storageChangeListenerRef);
 
-  const envTimer = setInterval(() => {
-    if (document.getElementById('tabcat-shadow-host') !== host) {
-      clearInterval(envTimer);
-      clearAllSilentBlockedEffects();
+  envTimerRef = setInterval(() => {
+    if (!isInstanceAlive() || document.getElementById('tabcat-shadow-host') !== host) {
+      cleanupDeadInstance();
       return;
     }
     syncEnvironmentState();
@@ -2059,7 +3307,10 @@
   }
 
   function tick(now) {
-    if (document.getElementById('tabcat-shadow-host') !== host) return;
+    if (!isInstanceAlive() || document.getElementById('tabcat-shadow-host') !== host) {
+      cleanupDeadInstance();
+      return;
+    }
 
     const dt = Math.min(0.05, (now - state.lastTickTime) / 1000);
     state.lastTickTime = now;
@@ -2098,19 +3349,173 @@
         mouseEl.style.transform = `translate3d(${Math.round(toyMouse.x)}px, ${Math.round(toyMouse.y)}px, 0)`;
         renderMouse(mouseCanvas, toyMouse.frameIdx, toyMouse.vx < 0);
       }
-      if (state.activeToy === 'box') {
+      if (isPropActive('box')) {
         boxEl.style.transform = `translate3d(${Math.round(toyBox.x)}px, ${Math.round(toyBox.y)}px, 0)`;
       }
-      if (state.activeToy === 'trampoline') {
+      if (isPropActive('trampoline')) {
         trampEl.style.transform = `translate3d(${Math.round(toyTramp.x)}px, ${Math.round(toyTramp.y)}px, 0)`;
       }
-      if (state.activeToy === 'bed') {
+      if (isPropActive('bed')) {
         bedEl.style.transform = `translate3d(${Math.round(toyBed.x)}px, ${Math.round(toyBed.y)}px, 0)`;
+      }
+      if (isPropActive('scratchpost')) {
+        scratchEl.style.transform = `translate3d(${Math.round(toyScratch.x)}px, ${Math.round(toyScratch.y)}px, 0)`;
+        renderScratchPost(scratchCanvas, state.mode === 'scratching' ? (state.frameIdx % 2) : 0);
+      }
+      if (isPropActive('bowl')) {
+        bowlEl.style.transform = `translate3d(${Math.round(toyBowl.x)}px, ${Math.round(toyBowl.y)}px, 0)`;
+        renderBowl(bowlCanvas, Math.floor(now / 520) % 2);
+      }
+      if (isPropActive('aquarium')) {
+        aquaEl.style.transform = `translate3d(${Math.round(toyAqua.x)}px, ${Math.round(toyAqua.y)}px, 0)`;
+        renderAquarium(aquaCanvas, Math.floor(now / 420) % 4);
+      }
+      if (isPropActive('skateboard')) {
+        if (toySkate.catRiding && !state.isDragging) {
+          const vw = window.innerWidth || 1000;
+          if (Math.abs(toySkate.vx) < 40) toySkate.vx = (state.facingLeft ? -1 : 1) * 145;
+          toySkate.x += toySkate.vx * dt;
+          if (toySkate.x <= 18) {
+            toySkate.x = 18;
+            toySkate.vx = Math.abs(toySkate.vx);
+            applySquashImpulse(1.12, 0.9);
+          } else if (toySkate.x >= vw - skateWidth - 18) {
+            toySkate.x = vw - skateWidth - 18;
+            toySkate.vx = -Math.abs(toySkate.vx);
+            applySquashImpulse(1.12, 0.9);
+          }
+          toySkate.wheelPhase += Math.abs(toySkate.vx * dt) / 14;
+          state.facingLeft = toySkate.vx < 0;
+          state.x = toySkate.x + skateWidth / 2 - catWidth / 2;
+          state.y = Math.max(12, toySkate.y - catHeight + Math.round(skateHeight * 0.45));
+          state.mode = 'skate';
+          if (wallNow >= state.modeUntil) {
+            toySkate.catRiding = false;
+            toySkate.vx = 0;
+            state.y = getFloorY();
+            state.mode = 'sit';
+            state.modeUntil = wallNow + 2800;
+            applySquashImpulse(1.14, 0.86);
+          }
+        }
+        skateEl.style.transform = `translate3d(${Math.round(toySkate.x)}px, ${Math.round(toySkate.y)}px, 0)`;
+        renderSkateboard(skateCanvas, Math.floor(toySkate.wheelPhase));
+      }
+      if (state.hasHouse && state.houseEnabled) {
+        houseEl.style.transform = `translate3d(${Math.round(houseProp.x)}px, ${Math.round(houseProp.y)}px, 0)`;
+        renderHouseExterior(houseCanvas, state.catAtHome, Math.floor(now / 500) % 4);
+      }
+
+      // Live Indoor Cat AI & Cat-Cam Room Renderer!
+      if (state.hasHouse && (state.catAtHome || state.houseCamEnabled)) {
+        if (state.catAtHome) {
+          const dx = indoorCat.targetX - indoorCat.xNorm;
+          const dy = indoorCat.targetY - indoorCat.yNorm;
+          const dist = Math.hypot(dx, dy);
+          if (indoorCat.mode === 'walk' && dist > 0.025) {
+            const step = Math.min(dist, 0.22 * dt);
+            indoorCat.xNorm += (dx / dist) * step;
+            indoorCat.yNorm += (dy / dist) * step;
+            if (Math.abs(dx) > 0.01) indoorCat.facingLeft = dx < 0;
+          } else if (indoorCat.mode === 'walk') {
+            indoorCat.xNorm = indoorCat.targetX;
+            indoorCat.yNorm = indoorCat.targetY;
+            // Interact with nearby indoor furniture!
+            const near = (state.houseFurniture || []).find(
+              (f) => Math.hypot((f.x / 100) - indoorCat.xNorm, (f.y / 100) - indoorCat.yNorm) < 0.16
+            );
+            if (near && near.id === 'bed') indoorCat.mode = 'sleep';
+            else if (near && near.id === 'bowl') indoorCat.mode = 'drink';
+            else if (near && near.id === 'aquarium') indoorCat.mode = 'watch';
+            else if (near && near.id === 'scratchpost') indoorCat.mode = 'scratching';
+            else if (near && near.id === 'laptop') indoorCat.mode = 'typing';
+            else if (near && near.id === 'box') indoorCat.mode = 'box';
+            else if (near && near.id === 'trampoline') indoorCat.mode = 'happy';
+            else if (near && near.id === 'skateboard') indoorCat.mode = 'skate';
+            else indoorCat.mode = Math.random() < 0.35 ? 'groom' : 'sit';
+            indoorCat.modeUntil = wallNow + 4500 + Math.random() * 4500;
+            indoorCat.frameIdx = 0;
+          } else if (wallNow >= indoorCat.modeUntil) {
+            // Occasionally decide to come back outside to play!
+            if (Math.random() < 0.14) {
+              state.catAtHome = false;
+              state.x = Math.max(12, Math.min((window.innerWidth || 1000) - catWidth - 12, houseProp.x + houseWidth * 0.55));
+              state.y = Math.min(getFloorY(), houseProp.y + houseHeight - catHeight);
+              state.mode = 'happy';
+              state.modeUntil = wallNow + 2000;
+              chrome.storage.local.set({ catAtHome: false });
+              updateHouseUI();
+              showBubble(tr('phraseLeaveHome'), 2600);
+            } else if (state.houseFurniture && state.houseFurniture.length > 0 && Math.random() < 0.65) {
+              const targetProp = state.houseFurniture[Math.floor(Math.random() * state.houseFurniture.length)];
+              indoorCat.targetX = Math.max(0.08, Math.min(0.86, (targetProp.x || 50) / 100));
+              indoorCat.targetY = Math.max(0.15, Math.min(0.85, (targetProp.y || 50) / 100));
+              indoorCat.mode = 'walk';
+              indoorCat.modeUntil = wallNow + 6000;
+            } else {
+              indoorCat.targetX = 0.12 + Math.random() * 0.74;
+              indoorCat.targetY = 0.2 + Math.random() * 0.65;
+              indoorCat.mode = 'walk';
+              indoorCat.modeUntil = wallNow + 5000;
+            }
+          }
+          const iInterval = indoorCat.mode === 'walk' ? 190 : indoorCat.mode === 'typing' || indoorCat.mode === 'scratching' ? 200 : 650;
+          if (now - indoorCat.lastFrameTs >= iInterval) {
+            indoorCat.lastFrameTs = now;
+            const iFrames = FRAMES[indoorCat.mode] || FRAMES.sit;
+            indoorCat.frameIdx = (indoorCat.frameIdx + 1) % iFrames.length;
+          }
+        }
+        if (state.houseCamEnabled && renderHouseInterior) {
+          renderHouseInterior(camCanvas, {
+            wallpaper: state.houseWallpaper,
+            furniture: state.houseFurniture,
+            tick: Math.floor(now / 420),
+            cat: state.catAtHome ? {
+              visible: true,
+              xNorm: indoorCat.xNorm,
+              yNorm: indoorCat.yNorm,
+              mode: indoorCat.mode,
+              frameIdx: indoorCat.frameIdx,
+              color: state.color,
+              eyeColor: state.eyeColor,
+              facingLeft: indoorCat.facingLeft,
+              hat: state.equippedHat,
+              sweater: state.equippedSweater,
+              acc: state.equippedAccessory
+            } : null
+          });
+        }
+      }
+
+      if (isPropActive('laptop')) {
+        laptopEl.style.transform = `translate3d(${Math.round(toyLaptop.x)}px, ${Math.round(toyLaptop.y)}px, 0)`;
+        renderLaptop(laptopCanvas, state.mode === 'typing' ? (Math.floor(now / 260) % 2) : 0);
+      }
+
+      // Warm floor sunbeam lifecycle (ambient feature)
+      if (state.enableSunbeam) {
+        if (!sunbeam.active && wallNow >= sunbeam.nextSpawnTs) {
+          const vw = window.innerWidth || 1000;
+          sunbeam.x = Math.max(40, Math.min(vw - 160, Math.floor(Math.random() * (vw - 200) + 40)));
+          sunbeam.active = true;
+          sunbeam.untilTs = wallNow + 22000;
+          sunbeamEl.style.transform = `translate3d(${sunbeam.x}px, 0, 0)`;
+          sunbeamEl.classList.add('active');
+        } else if (sunbeam.active && wallNow >= sunbeam.untilTs) {
+          sunbeam.active = false;
+          sunbeam.nextSpawnTs = wallNow + 45000 + Math.random() * 35000;
+          sunbeamEl.classList.remove('active');
+        }
+      } else if (sunbeam.active) {
+        sunbeam.active = false;
+        sunbeamEl.classList.remove('active');
       }
 
       let flipRotateDeg = 0;
-      const inFlip = wallNow < toyTramp.flipUntil;
-      if (inFlip) {
+      const inBackflip = wallNow < state.backflipUntilTs;
+      const inFlip = wallNow < toyTramp.flipUntil || inBackflip;
+      if (wallNow < toyTramp.flipUntil) {
         const fp = (wallNow - toyTramp.flipStart) / (toyTramp.flipUntil - toyTramp.flipStart);
         // Smooth ease-in-out trampoline arc + stretch at takeoff
         const arc = Math.sin(fp * Math.PI);
@@ -2125,6 +3530,114 @@
         state.y = toyTramp.flipBaseY;
         applySquashImpulse(1.22, 0.80); // Springy landing squash!
         renderTrampoline(trampCanvas, 0);
+      } else if (inBackflip) {
+        const bp = (wallNow - state.backflipStartTs) / (state.backflipUntilTs - state.backflipStartTs);
+        const arc = Math.sin(bp * Math.PI);
+        state.y = Math.max(12, state.backflipBaseY - arc * 95);
+        flipRotateDeg = Math.round((state.facingLeft ? 1 : -1) * bp * 360);
+        state.mode = 'backflip';
+      } else if (state.backflipUntilTs > 0 && wallNow >= state.backflipUntilTs) {
+        state.backflipUntilTs = 0;
+        state.y = state.backflipBaseY;
+        applySquashImpulse(1.2, 0.82);
+      }
+
+      // Render & step the Secret GitHub Treasure Hunt sequence!
+      if (treasureHunt.leftActive) {
+        renderTreasureMound(moundLeftCanvas, Math.floor(now / 380) % 2);
+      }
+      if (treasureHunt.rightActive) {
+        renderTreasureMound(moundRightCanvas, Math.floor(now / 380) % 2);
+      }
+      if (treasureHunt.stage !== 'idle' && treasureHunt.stage !== 'done' && !state.isDragging) {
+        if (treasureHunt.stage === 'sniff') {
+          state.mode = 'sniff';
+          if (wallNow >= treasureHunt.stageUntil) {
+            treasureHunt.stage = 'walk_left';
+            applySquashImpulse(1.14, 0.86);
+          }
+        } else if (treasureHunt.stage === 'walk_left') {
+          const tx = Math.max(12, treasureHunt.leftX - catWidth * 0.45);
+          const ty = getFloorY();
+          const dist = Math.hypot(tx - state.x, ty - state.y);
+          if (dist <= 10) {
+            state.x = tx;
+            state.y = ty;
+            state.vx = 0;
+            state.vy = 0;
+            state.facingLeft = false;
+            treasureHunt.stage = 'dig_left';
+            treasureHunt.stageUntil = wallNow + 2300;
+            state.mode = 'dig';
+            state.frameIdx = 0;
+            applySquashImpulse(1.1, 0.9);
+          } else {
+            movedDist = steerEntityToward(state, tx, ty, 175, dt, 44);
+            state.facingLeft = tx < state.x;
+            state.mode = 'walk';
+          }
+        } else if (treasureHunt.stage === 'dig_left') {
+          state.mode = 'dig';
+          if (now - treasureHunt.lastSparkleTs > 360) {
+            treasureHunt.lastSparkleTs = now;
+            spawnSparkle();
+          }
+          if (wallNow >= treasureHunt.stageUntil) {
+            treasureHunt.leftActive = false;
+            moundLeftEl.classList.remove('active');
+            treasureHunt.stage = 'celebrate_left';
+            treasureHunt.stageUntil = wallNow + 2200;
+            state.mode = 'happy';
+            applySquashImpulse(0.84, 1.2);
+            spawnHearts(4);
+            showBubble(tr('phraseTreasureVibe'), 3400);
+            chrome.runtime.sendMessage({ type: 'CLAIM_GITHUB_TREASURE', set: 'vibecoder' }).catch(() => {});
+          }
+        } else if (treasureHunt.stage === 'celebrate_left') {
+          state.mode = 'happy';
+          if (wallNow >= treasureHunt.stageUntil) {
+            treasureHunt.stage = 'walk_right';
+            applySquashImpulse(1.14, 0.86);
+          }
+        } else if (treasureHunt.stage === 'walk_right') {
+          const tx = Math.max(12, treasureHunt.rightX - catWidth * 0.45);
+          const ty = getFloorY();
+          const dist = Math.hypot(tx - state.x, ty - state.y);
+          if (dist <= 10) {
+            state.x = tx;
+            state.y = ty;
+            state.vx = 0;
+            state.vy = 0;
+            state.facingLeft = false;
+            treasureHunt.stage = 'dig_right';
+            treasureHunt.stageUntil = wallNow + 2300;
+            state.mode = 'dig';
+            state.frameIdx = 0;
+            applySquashImpulse(1.1, 0.9);
+          } else {
+            movedDist = steerEntityToward(state, tx, ty, 175, dt, 44);
+            state.facingLeft = tx < state.x;
+            state.mode = 'walk';
+          }
+        } else if (treasureHunt.stage === 'dig_right') {
+          state.mode = 'dig';
+          if (now - treasureHunt.lastSparkleTs > 360) {
+            treasureHunt.lastSparkleTs = now;
+            spawnSparkle();
+          }
+          if (wallNow >= treasureHunt.stageUntil) {
+            treasureHunt.rightActive = false;
+            moundRightEl.classList.remove('active');
+            treasureHunt.stage = 'done';
+            state.githubTreasureFound = true;
+            state.mode = 'happy';
+            state.modeUntil = wallNow + 2600;
+            applySquashImpulse(0.84, 1.2);
+            spawnHearts(5);
+            showBubble(tr('phraseTreasureCoder'), 3800);
+            chrome.runtime.sendMessage({ type: 'CLAIM_GITHUB_TREASURE', set: 'coder' }).catch(() => {});
+          }
+        }
       }
 
       if (state.isDragging && state.dragMoved) {
@@ -2133,6 +3646,8 @@
         state.vy = 0;
         state.dragTiltDeg *= Math.pow(0.05, dt);
         canvas.classList.add('held-origin');
+      } else if (treasureHunt.stage !== 'idle' && treasureHunt.stage !== 'done') {
+        canvas.classList.remove('held-origin');
       } else {
         canvas.classList.remove('held-origin');
         if (Math.abs(state.dragTiltDeg) > 0.2) {
@@ -2251,7 +3766,12 @@
           state.sleepStage === 'awake' &&
           (state.pomodoroPhase !== 'focus' || zoomies)
         ) {
-          const speed = zoomies ? 225 : 72;
+          const baseWalkSpeed =
+            state.personality === 'lazy' ? 56 :
+            state.personality === 'playful' ? 98 :
+            state.personality === 'work' ? 66 :
+            state.personality === 'curious' ? 78 : 72;
+          const speed = zoomies ? 225 : baseWalkSpeed;
           const targetY = state.targetY !== null ? state.targetY : state.y;
           const dx = state.targetX - state.x;
           const dy = targetY - state.y;
@@ -2277,7 +3797,16 @@
             const catFeetY = state.y + catHeight;
             const snapRadius = Math.max(42, Math.round(catWidth * 0.55));
 
-            if (state.activeToy === 'box' && Math.hypot(catFeetX - boxCenterX, catFeetY - boxBottomY) < snapRadius) {
+            if (state.goingHome && state.hasHouse && state.houseEnabled && Math.hypot(catFeetX - (houseProp.x + houseWidth * 0.65), catFeetY - (houseProp.y + houseHeight)) < snapRadius + 36) {
+              state.goingHome = false;
+              state.catAtHome = true;
+              indoorCat.xNorm = 0.82;
+              indoorCat.yNorm = 0.55;
+              indoorCat.mode = 'sit';
+              indoorCat.modeUntil = wallNow + 1800;
+              chrome.storage.local.set({ catAtHome: true });
+              updateHouseUI();
+            } else if (isPropActive('box') && Math.hypot(catFeetX - boxCenterX, catFeetY - boxBottomY) < snapRadius) {
               const snap = getClampedWalkTarget(boxCenterX - catWidth / 2, boxBottomY - catHeight);
               state.x = snap.x;
               state.y = snap.y;
@@ -2286,7 +3815,7 @@
               state.modeUntil = wallNow + 7000;
               applySquashImpulse(1.14, 0.86);
               updateToysUI();
-            } else if (state.activeToy === 'trampoline' && Math.hypot(catFeetX - trampCenterX, catFeetY - trampBottomY) < snapRadius) {
+            } else if (isPropActive('trampoline') && Math.hypot(catFeetX - trampCenterX, catFeetY - trampBottomY) < snapRadius) {
               const snap = getClampedWalkTarget(trampCenterX - catWidth / 2, trampBottomY - catHeight);
               state.x = snap.x;
               state.y = snap.y;
@@ -2298,8 +3827,8 @@
               applySquashImpulse(0.82, 1.24); // Energetic takeoff stretch!
               spawnHearts(3);
               showBubble(tr('phraseTrampoline'), 2600);
-              chrome.runtime.sendMessage({ type: 'YARN_CATCH' }).catch(() => {});
-            } else if (state.activeToy === 'bed' && Math.hypot(catFeetX - bedCenterX, catFeetY - bedBottomY) < snapRadius) {
+              chrome.runtime.sendMessage({ type: 'YARN_CATCH', toyId: 'trampoline' }).catch(() => {});
+            } else if (isPropActive('bed') && Math.hypot(catFeetX - bedCenterX, catFeetY - bedBottomY) < snapRadius) {
               const snap = getClampedWalkTarget(bedCenterX - catWidth / 2, bedBottomY - catHeight);
               state.x = snap.x;
               state.y = snap.y;
@@ -2310,6 +3839,49 @@
               state.modeUntil = wallNow + 1550;
               applySquashImpulse(1.12, 0.88);
               showBubble(tr('phraseBed'), 2800);
+            } else if (isPropActive('scratchpost') && Math.hypot(catFeetX - toyScratch.x, catFeetY - (toyScratch.y + scratchHeight)) < snapRadius + 24) {
+              state.facingLeft = false;
+              state.mode = 'scratching';
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 5200;
+              applySquashImpulse(0.92, 1.1);
+              showBubble(tr('phraseScratchPost'), 2600);
+            } else if (isPropActive('bowl') && Math.hypot(catFeetX - toyBowl.x, catFeetY - (toyBowl.y + bowlHeight)) < snapRadius + 24) {
+              state.facingLeft = false;
+              state.mode = 'drink';
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 5000;
+              applySquashImpulse(1.08, 0.92);
+              showBubble(tr('phraseBowl'), 2600);
+            } else if (isPropActive('aquarium') && Math.hypot(catFeetX - toyAqua.x, catFeetY - (toyAqua.y + aquaHeight)) < snapRadius + 28) {
+              state.facingLeft = false;
+              state.mode = 'watch';
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 7500;
+              showBubble(tr('phraseAquarium'), 2600);
+            } else if (isPropActive('skateboard') && Math.hypot(catFeetX - (toySkate.x + skateWidth / 2), catFeetY - (toySkate.y + skateHeight)) < snapRadius + 18) {
+              toySkate.catRiding = true;
+              toySkate.vx = (Math.random() < 0.5 ? -1 : 1) * 155;
+              state.mode = 'skate';
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 6500;
+              applySquashImpulse(0.84, 1.2);
+              showBubble(tr('phraseSkateboard'), 2600);
+              chrome.runtime.sendMessage({ type: 'YARN_CATCH', toyId: 'skateboard' }).catch(() => {});
+            } else if (isPropActive('laptop') && Math.hypot(catFeetX - toyLaptop.x, catFeetY - (toyLaptop.y + laptopHeight)) < snapRadius + 24) {
+              state.facingLeft = false;
+              state.mode = 'typing';
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 7000;
+              applySquashImpulse(1.06, 0.94);
+              showBubble(tr('phraseLaptop'), 2600);
+            } else if (state.enableSunbeam && sunbeam.active && Math.abs(catFeetX - (sunbeam.x + 59)) < 56) {
+              // Stretch & curl up in the warm sunbeam!
+              state.mode = 'stretch';
+              state.pendingSleepAfterStretch = true;
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 1550;
+              applySquashImpulse(1.1, 0.9);
             } else {
               // Gentle settling squash when coming to a stop
               applySquashImpulse(1.06, 0.94);
@@ -2332,6 +3904,7 @@
 
       // Music vibing mode when audio plays on the active tab!
       const canVibeMusic =
+        state.enableMusicVibe &&
         state.activeTabAudible &&
         state.sleepStage === 'awake' &&
         !state.yarnMode &&
@@ -2354,9 +3927,28 @@
       }
 
       // Tab overload sweat drops (>15 open tabs)
-      if (state.tabsOverloaded && state.sleepStage === 'awake' && now - state.lastSweatTime > 2600) {
+      if (state.enableOverloadSweat && state.tabsOverloaded && state.sleepStage === 'awake' && now - state.lastSweatTime > 2600) {
         state.lastSweatTime = now;
         spawnSweatDrop();
+      }
+
+      // Diary walk distance & Secret Vault yarn play seconds telemetry
+      if (movedDist > 0.2) {
+        state.pendingWalkPixels += movedDist;
+      }
+      if (state.pendingWalkPixels >= 200 && wallNow - state.lastWalkReportTs >= 10000) {
+        const pxToSend = Math.round(state.pendingWalkPixels);
+        state.pendingWalkPixels = 0;
+        state.lastWalkReportTs = wallNow;
+        chrome.runtime.sendMessage({ type: 'ADD_WALK_DISTANCE', pixels: pxToSend }).catch(() => {});
+      }
+      if (state.yarnMode && document.visibilityState === 'visible') {
+        state.yarnActiveAccumSec += dt;
+        if (state.yarnActiveAccumSec >= 2) {
+          const secToSend = Math.floor(state.yarnActiveAccumSec);
+          state.yarnActiveAccumSec -= secToSend;
+          chrome.runtime.sendMessage({ type: 'ADD_YARN_SECONDS', seconds: secToSend }).catch(() => {});
+        }
       }
 
       // Reset wind lean once finished
@@ -2366,6 +3958,9 @@
 
       clampPosition();
       actor.style.transform = `translate3d(${state.x.toFixed(1)}px, ${state.y.toFixed(1)}px, 0)`;
+      if (state.syncCatPosition && movedDist > 0.2) {
+        broadcastCatPosition(false);
+      }
 
       // Determine whether cat is strolling ('walk') or sprinting ('run') based on actual velocity
       const currentSpeed = Math.hypot(state.vx, state.vy);
@@ -2389,6 +3984,18 @@
           state.mode === 'pet' ? 320 :
           state.mode === 'groom' ? 420 :
           state.mode === 'stretch' ? 520 :
+          state.mode === 'scratching' ? 210 :
+          state.mode === 'drink' ? 280 :
+          state.mode === 'watch' ? 680 :
+          state.mode === 'skate' ? 220 :
+          state.mode === 'typing' ? 175 :
+          state.mode === 'sniff' ? 240 :
+          state.mode === 'dig' ? 150 :
+          state.mode === 'dance' ? 220 :
+          state.mode === 'roll' ? 360 :
+          state.mode === 'loaf' ? 950 :
+          state.mode === 'blep' ? 700 :
+          state.mode === 'backflip' ? 180 :
           state.mode === 'box' ? 900 :
           state.mode === 'sleep' ? 1150 :
           state.mode === 'yawn' ? 950 :
@@ -2472,7 +4079,11 @@
       }
       canvas.style.transform = transforms.length ? transforms.join(' ') : 'none';
 
+      const modeChanged = state.prevMode !== state.mode;
       state.prevMode = state.mode;
+      if (state.syncCatPosition && modeChanged && document.visibilityState === 'visible') {
+        broadcastCatPosition(true);
+      }
 
       renderFrame(
         canvas,
@@ -2485,7 +4096,8 @@
         state.equippedAccessory,
         {
           blink: isNaturalBlink,
-          earPerk: state.earPerk
+          earPerk: state.earPerk,
+          eyeColor: state.eyeColor
         }
       );
 

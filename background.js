@@ -32,11 +32,18 @@ const HAT_PRICES = {
   bow: 4,
   cap: 4,
   chef: 5,
+  beret: 5,
   wizard: 6,
+  cowboy: 6,
+  frog_hat: 6,
   viking: 7,
+  cat_headphones: 7,
+  santa: 7,
   crown: 8,
   halo: 0, // Achievement reward (5 Pomodoros)
-  party_hat: 0 // v1.0 Release Gift
+  party_hat: 0, // v1.0 Release Gift
+  vibe_cap: 0, // GitHub Treasure #1 (Vibecoder)
+  coder_beanie: 0 // GitHub Treasure #2 (Coder)
 };
 
 const SWEATER_PRICES = {
@@ -45,10 +52,16 @@ const SWEATER_PRICES = {
   mint_hoodie: 5,
   sky_stripe: 6,
   hacker: 6,
+  overalls: 6,
   sakura: 7,
   tuxedo: 7,
+  detective: 7,
+  kimono: 8,
   royal_cape: 9,
-  party_sweater: 0 // v1.0 Release Gift
+  cyber_jacket: 9,
+  party_sweater: 0, // v1.0 Release Gift
+  vibe_hoodie: 0, // GitHub Treasure #1 (Vibecoder)
+  coder_hoodie: 0 // GitHub Treasure #2 (Coder)
 };
 
 const ACCESSORY_PRICES = {
@@ -58,9 +71,23 @@ const ACCESSORY_PRICES = {
   retro_glasses: 6,
   scarf: 4,
   bowtie: 4,
+  collar_bell: 4,
+  collar_heart: 4,
+  collar_fish: 5,
+  collar_tag: 5,
   wings: 10,
   headphones: 8,
-  star_glasses: 0 // v1.0 Release Gift
+  star_glasses: 0, // v1.0 Release Gift
+  vibe_glasses: 0, // GitHub Treasure #1 (Vibecoder)
+  coder_glasses: 0 // GitHub Treasure #2 (Coder)
+};
+
+const EMOTE_PRICES = {
+  dance: 5,
+  roll: 4,
+  loaf: 4,
+  blep: 5,
+  backflip: 6
 };
 
 const TREAT_PRICES = {
@@ -74,7 +101,12 @@ const TOY_PRICES = {
   mouse: 6,
   box: 7,
   trampoline: 7,
-  bed: 6
+  bed: 6,
+  scratchpost: 7,
+  bowl: 6,
+  aquarium: 9,
+  skateboard: 8,
+  laptop: 8
 };
 
 const BG_PRICES = {
@@ -88,9 +120,13 @@ const BG_PRICES = {
 const SKIN_PRICES = {
   siamese: 7,
   calico: 8,
+  sphynx: 9,
+  panda: 10,
   cyber: 10,
   ghost: 11,
+  lava: 11,
   astro: 12,
+  holo: 12,
   golden: 0 // Achievement reward (100 closed tabs)
 };
 
@@ -116,15 +152,49 @@ const DEFAULT_ACHIEVEMENTS = {
   first10: false,
   tabs100: false,
   pomo5: false,
-  shop3: false
+  shop3: false,
+  pet50: false,
+  skins3: false,
+  skater: false
+};
+
+const FLOOR_PROP_IDS = new Set([
+  'box', 'trampoline', 'bed', 'scratchpost', 'bowl', 'aquarium', 'skateboard', 'laptop'
+]);
+
+const DEFAULT_CAT_STATS = {
+  minutesTogether: 0,
+  pixelsWalked: 0,
+  totalPets: 0,
+  toyCatches: 0,
+  toyUsage: {}
+};
+
+const DEFAULT_VAULT = {
+  tabsClosed: 0,
+  pets: 0,
+  yarnSeconds: 0,
+  unlocked: false,
+  claimed: false
 };
 
 const DEFAULT_STATE = {
   lang: 'en', // 'en' | 'ru' | 'zh'
   catName: '',
   catColor: 'ginger',
+  eyeColor: 'default',
+  equippedTitle: 'none',
+  personality: 'balanced', // 'balanced' | 'lazy' | 'playful' | 'work' | 'curious'
+  weatherMode: 'none', // 'none' | 'snow' | 'rain' | 'fireflies'
+  enableSunbeam: true,
+  enableDarkReaction: true,
+  enableScrollWind: true,
+  enableOverloadSweat: true,
+  enableMusicVibe: true,
   visible: true,
   silentMode: false,
+  syncCatPosition: false,
+  syncPropsPosition: false,
   hiddenDomains: [],
   allowFreeDrag: false,
   allowFreeRoam: false,
@@ -135,8 +205,19 @@ const DEFAULT_STATE = {
   equippedSweater: 'none',
   ownedAccessories: [],
   equippedAccessory: 'none',
+  ownedEmotes: [],
+  githubTreasureFound: false,
+  hasHouse: false,
+  houseEnabled: true,
+  houseScale: 3,
+  houseCamEnabled: false,
+  catAtHome: false,
+  houseWallpaper: 'cozy_wood',
+  houseFurniture: [],
+  houseCamRect: { x: 24, y: 24, w: 260, h: 185 },
   ownedToys: [],
-  activeToy: 'none', // 'none' | 'laser' | 'mouse' | 'box' | 'trampoline' | 'bed'
+  activeToy: 'none', // cursor toys: 'none' | 'laser' | 'mouse'
+  activeProps: [], // Room Builder: up to 3 floor props simultaneously!
   ownedBackgrounds: [],
   equippedBackground: 'default',
   ownedSkins: [],
@@ -147,6 +228,8 @@ const DEFAULT_STATE = {
   shopPurchasesCount: 0,
   dailyQuests: makeFreshDailyQuests(),
   achievements: DEFAULT_ACHIEVEMENTS,
+  catStats: DEFAULT_CAT_STATS,
+  vaultProgress: DEFAULT_VAULT,
   dailyStreak: { count: 0, lastClaimDate: '' },
   releaseGiftClaimed: false,
   minigameCooldownUntil: 0,
@@ -209,7 +292,9 @@ async function updateQuestsAndAchievements(updates = {}) {
     'shopPurchasesCount',
     'fish',
     'ownedSkins',
-    'ownedHats'
+    'ownedHats',
+    'catStats',
+    'vaultProgress'
   ]);
 
   const today = getTodayKey();
@@ -217,10 +302,33 @@ async function updateQuestsAndAchievements(updates = {}) {
     ? { ...data.dailyQuests, claimed: { ...(data.dailyQuests.claimed || {}) } }
     : makeFreshDailyQuests();
 
-  if (updates.tabsDelta) dq.tabsToday = (dq.tabsToday || 0) + updates.tabsDelta;
+  const cs = { ...DEFAULT_CAT_STATS, ...(data.catStats || {}), toyUsage: { ...((data.catStats && data.catStats.toyUsage) || {}) } };
+  const vp = { ...DEFAULT_VAULT, ...(data.vaultProgress || {}) };
+
+  if (updates.tabsDelta) {
+    dq.tabsToday = (dq.tabsToday || 0) + updates.tabsDelta;
+    vp.tabsClosed = Math.min(20, (vp.tabsClosed || 0) + updates.tabsDelta);
+  }
   if (updates.pomoDelta) dq.pomoToday = (dq.pomoToday || 0) + updates.pomoDelta;
-  if (updates.pet) dq.petToday = true;
+  if (updates.pet) {
+    dq.petToday = true;
+    cs.totalPets = (cs.totalPets || 0) + 1;
+    vp.pets = Math.min(10, (vp.pets || 0) + 1);
+  }
   if (updates.feed) dq.feedToday = true;
+  if (updates.toyCatchDelta) {
+    cs.toyCatches = (cs.toyCatches || 0) + updates.toyCatchDelta;
+  }
+  if (updates.yarnSecDelta) {
+    vp.yarnSeconds = Math.min(20, (vp.yarnSeconds || 0) + updates.yarnSecDelta);
+  }
+  if (updates.usedToyId) {
+    cs.toyUsage[updates.usedToyId] = (cs.toyUsage[updates.usedToyId] || 0) + 1;
+  }
+
+  if (!vp.unlocked && vp.tabsClosed >= 20 && vp.pets >= 10 && vp.yarnSeconds >= 20) {
+    vp.unlocked = true;
+  }
 
   const nextPurchases = (data.shopPurchasesCount || 0) + (updates.purchaseDelta || 0);
   const ach = { ...DEFAULT_ACHIEVEMENTS, ...(data.achievements || {}) };
@@ -247,13 +355,27 @@ async function updateQuestsAndAchievements(updates = {}) {
     ach.shop3 = true;
     bonusFish += 5;
   }
+  if (!ach.pet50 && (cs.totalPets || 0) >= 50) {
+    ach.pet50 = true;
+    bonusFish += 4;
+  }
+  if (!ach.skins3 && ownedSkins.length >= 3) {
+    ach.skins3 = true;
+    bonusFish += 5;
+  }
+  if (!ach.skater && (cs.toyCatches || 0) >= 10) {
+    ach.skater = true;
+    bonusFish += 4;
+  }
 
   const patch = {
     dailyQuests: dq,
     achievements: ach,
     shopPurchasesCount: nextPurchases,
     ownedSkins,
-    ownedHats
+    ownedHats,
+    catStats: cs,
+    vaultProgress: vp
   };
   if (bonusFish > 0) {
     patch.fish = (data.fish || 0) + bonusFish;
@@ -307,6 +429,7 @@ async function tickStats() {
   try {
     const data = await chrome.storage.local.get([
       'stats',
+      'catStats',
       'lastStatsTickTs',
       'isActiveSiteSleepy'
     ]);
@@ -316,6 +439,8 @@ async function tickStats() {
     if (elapsedMin < 1) return;
 
     const stats = { ...DEFAULT_STATS, ...(data.stats || {}) };
+    const cs = { ...DEFAULT_CAT_STATS, ...(data.catStats || {}), toyUsage: { ...((data.catStats && data.catStats.toyUsage) || {}) } };
+    cs.minutesTogether = Math.round(((cs.minutesTogether || 0) + elapsedMin) * 10) / 10;
     // Hunger & pleasure decay gently so it's cozy, never stressful
     const hungerDrop = elapsedMin * 0.25;   // ~15 pts / hour
     const pleasureDrop = elapsedMin * 0.15; // ~9 pts / hour
@@ -331,6 +456,7 @@ async function tickStats() {
 
     await chrome.storage.local.set({
       stats: nextStats,
+      catStats: cs,
       lastStatsTickTs: now
     });
   } catch (_) {}
@@ -944,14 +1070,34 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendResponse({ ok: false, reason: 'unknown' });
       return;
     }
-    chrome.storage.local.get(['fish', 'ownedToys', 'activeToy']).then(async (data) => {
+    chrome.storage.local.get(['fish', 'ownedToys', 'activeToy', 'activeProps']).then(async (data) => {
       const owned = Array.isArray(data.ownedToys) ? [...data.ownedToys] : [];
+      let activeProps = Array.isArray(data.activeProps) ? [...data.activeProps] : [];
       let fish = data.fish || 0;
+      const isFloorProp = FLOOR_PROP_IDS.has(toyId);
+
+      const toggleFloorProp = () => {
+        if (activeProps.includes(toyId)) {
+          activeProps = activeProps.filter((id) => id !== toyId);
+        } else {
+          if (activeProps.length >= 3) activeProps.shift(); // Keep up to 3 active props!
+          activeProps.push(toyId);
+        }
+        return activeProps;
+      };
 
       if (owned.includes(toyId)) {
-        const nextToy = data.activeToy === toyId ? 'none' : toyId;
-        await chrome.storage.local.set({ activeToy: nextToy, yarnMode: false });
-        sendResponse({ ok: true, activeToy: nextToy, ownedToys: owned, fish });
+        if (isFloorProp) {
+          const nextProps = toggleFloorProp();
+          await chrome.storage.local.set({ activeProps: nextProps, activeToy: FLOOR_PROP_IDS.has(data.activeToy) ? 'none' : (data.activeToy || 'none') });
+          await updateQuestsAndAchievements({ usedToyId: toyId });
+          sendResponse({ ok: true, activeProps: nextProps, activeToy: FLOOR_PROP_IDS.has(data.activeToy) ? 'none' : (data.activeToy || 'none'), ownedToys: owned, fish });
+        } else {
+          const nextToy = data.activeToy === toyId ? 'none' : toyId;
+          await chrome.storage.local.set({ activeToy: nextToy, yarnMode: false });
+          if (nextToy !== 'none') await updateQuestsAndAchievements({ usedToyId: toyId });
+          sendResponse({ ok: true, activeToy: nextToy, activeProps, ownedToys: owned, fish });
+        }
         return;
       }
 
@@ -962,14 +1108,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
       fish -= price;
       owned.push(toyId);
-      await chrome.storage.local.set({
-        fish,
-        ownedToys: owned,
-        activeToy: toyId,
-        yarnMode: false
-      });
-      await updateQuestsAndAchievements({ purchaseDelta: 1 });
-      sendResponse({ ok: true, purchased: true, activeToy: toyId, ownedToys: owned, fish });
+      if (isFloorProp) {
+        const nextProps = toggleFloorProp();
+        await chrome.storage.local.set({
+          fish,
+          ownedToys: owned,
+          activeProps: nextProps,
+          yarnMode: false
+        });
+        await updateQuestsAndAchievements({ purchaseDelta: 1, usedToyId: toyId });
+        sendResponse({ ok: true, purchased: true, activeProps: nextProps, activeToy: data.activeToy || 'none', ownedToys: owned, fish });
+      } else {
+        await chrome.storage.local.set({
+          fish,
+          ownedToys: owned,
+          activeToy: toyId,
+          yarnMode: false
+        });
+        await updateQuestsAndAchievements({ purchaseDelta: 1, usedToyId: toyId });
+        sendResponse({ ok: true, purchased: true, activeToy: toyId, activeProps, ownedToys: owned, fish });
+      }
     });
     return true;
   }
@@ -1032,6 +1190,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         catColor: skinId,
         lastEvent: { type: 'hat_equipped', ts: Date.now() }
       });
+      await updateQuestsAndAchievements({ purchaseDelta: 1 });
       sendResponse({ ok: true, purchased: true, catColor: skinId, ownedSkins: owned, fish });
     });
     return true;
@@ -1112,7 +1271,115 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         pleasure: clampStat(stats.pleasure + 5)
       };
       await chrome.storage.local.set({ xp: nextXp, level: nextLevel, stats: nextStats });
+      await updateQuestsAndAchievements({ toyCatchDelta: 1, usedToyId: msg.toyId || 'yarn' });
       sendResponse({ ok: true, stats: nextStats });
+    });
+    return true;
+  }
+
+  if (msg.type === 'ADD_WALK_DISTANCE') {
+    const px = Math.max(0, Math.min(50000, Math.round(Number(msg.pixels) || 0)));
+    if (px > 0) {
+      chrome.storage.local.get(['catStats']).then(async (data) => {
+        const cs = { ...DEFAULT_CAT_STATS, ...(data.catStats || {}), toyUsage: { ...((data.catStats && data.catStats.toyUsage) || {}) } };
+        cs.pixelsWalked = (cs.pixelsWalked || 0) + px;
+        await chrome.storage.local.set({ catStats: cs });
+        sendResponse({ ok: true });
+      });
+      return true;
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (msg.type === 'ADD_YARN_SECONDS') {
+    const sec = Math.max(0, Math.min(10, Number(msg.seconds) || 0));
+    if (sec > 0) {
+      updateQuestsAndAchievements({ yarnSecDelta: sec }).then(() => sendResponse({ ok: true }));
+      return true;
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (msg.type === 'BUY_EMOTE') {
+    const emoteId = msg.emoteId;
+    if (!(emoteId in EMOTE_PRICES)) {
+      sendResponse({ ok: false, reason: 'unknown' });
+      return;
+    }
+    chrome.storage.local.get(['fish', 'ownedEmotes']).then(async (data) => {
+      const owned = Array.isArray(data.ownedEmotes) ? [...data.ownedEmotes] : [];
+      let fish = data.fish || 0;
+      if (owned.includes(emoteId)) {
+        sendResponse({ ok: true, ownedEmotes: owned, fish, alreadyOwned: true });
+        return;
+      }
+      const price = EMOTE_PRICES[emoteId];
+      if (fish < price) {
+        sendResponse({ ok: false, reason: 'not_enough_fish', fish, price });
+        return;
+      }
+      fish -= price;
+      owned.push(emoteId);
+      await chrome.storage.local.set({
+        fish,
+        ownedEmotes: owned,
+        lastEvent: { type: 'emote_bought', emoteId, ts: Date.now() }
+      });
+      await updateQuestsAndAchievements({ purchaseDelta: 1 });
+      sendResponse({ ok: true, purchased: true, ownedEmotes: owned, fish });
+    });
+    return true;
+  }
+
+  if (msg.type === 'CLAIM_GITHUB_TREASURE') {
+    const setKey = msg.set; // 'vibecoder' | 'coder'
+    chrome.storage.local.get(['ownedHats', 'ownedSweaters', 'ownedAccessories', 'githubTreasureFound']).then(async (data) => {
+      const ownedHats = Array.isArray(data.ownedHats) ? [...data.ownedHats] : [];
+      const ownedSweaters = Array.isArray(data.ownedSweaters) ? [...data.ownedSweaters] : [];
+      const ownedAccessories = Array.isArray(data.ownedAccessories) ? [...data.ownedAccessories] : [];
+      const patch = {};
+
+      if (setKey === 'vibecoder') {
+        if (!ownedHats.includes('vibe_cap')) ownedHats.push('vibe_cap');
+        if (!ownedSweaters.includes('vibe_hoodie')) ownedSweaters.push('vibe_hoodie');
+        if (!ownedAccessories.includes('vibe_glasses')) ownedAccessories.push('vibe_glasses');
+        patch.equippedHat = 'vibe_cap';
+        patch.equippedSweater = 'vibe_hoodie';
+        patch.equippedAccessory = 'vibe_glasses';
+      } else if (setKey === 'coder') {
+        if (!ownedHats.includes('coder_beanie')) ownedHats.push('coder_beanie');
+        if (!ownedSweaters.includes('coder_hoodie')) ownedSweaters.push('coder_hoodie');
+        if (!ownedAccessories.includes('coder_glasses')) ownedAccessories.push('coder_glasses');
+        patch.githubTreasureFound = true;
+      }
+
+      patch.ownedHats = ownedHats;
+      patch.ownedSweaters = ownedSweaters;
+      patch.ownedAccessories = ownedAccessories;
+      await chrome.storage.local.set(patch);
+      sendResponse({ ok: true, ...patch });
+    });
+    return true;
+  }
+
+  if (msg.type === 'CLAIM_VAULT_HOUSE') {
+    chrome.storage.local.get(['vaultProgress', 'hasHouse']).then(async (data) => {
+      const vp = { ...DEFAULT_VAULT, ...(data.vaultProgress || {}) };
+      const ready = Boolean(vp.unlocked || (vp.tabsClosed >= 20 && vp.pets >= 10 && vp.yarnSeconds >= 20));
+      if (!ready && !data.hasHouse) {
+        sendResponse({ ok: false, reason: 'locked' });
+        return;
+      }
+      vp.unlocked = true;
+      vp.claimed = true;
+      await chrome.storage.local.set({
+        hasHouse: true,
+        houseEnabled: true,
+        vaultProgress: vp
+      });
+      sendResponse({ ok: true, hasHouse: true, vaultProgress: vp });
     });
     return true;
   }

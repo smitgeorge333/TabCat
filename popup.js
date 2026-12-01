@@ -1,6 +1,6 @@
 // TabCat — Popup logic (v0.7.0: Mega Pet Shop with 4 categories, Wheelie Cart, Wardrobe, Backgrounds, RU/EN/ZH)
 (function () {
-  const { renderFrame, HATS, SWEATERS, ACCESSORIES, TREATS, TOYS, BACKGROUNDS, RARE_SKINS } = globalThis.TabCatSprites;
+  const { renderFrame, renderHouseExterior, renderHouseInterior, FRAMES, HATS, SWEATERS, ACCESSORIES, EMOTES, TREATS, TOYS, BACKGROUNDS, HOUSE_WALLPAPERS, RARE_SKINS, EYE_COLORS } = globalThis.TabCatSprites;
   const { t } = globalThis.TabCatI18n;
 
   const dockButtons = Array.from(document.querySelectorAll('.dock-btn'));
@@ -8,8 +8,47 @@
     menu: document.getElementById('view-menu'),
     shop: document.getElementById('view-shop'),
     wardrobe: document.getElementById('view-wardrobe'),
-    quests: document.getElementById('view-quests')
+    quests: document.getElementById('view-quests'),
+    vault: document.getElementById('view-vault'),
+    house: document.getElementById('view-house')
   };
+  const houseDockBtn = document.getElementById('houseDockBtn');
+  const vaultCutsceneCanvas = document.getElementById('vaultCutsceneCanvas');
+  const claimVaultHouseBtn = document.getElementById('claimVaultHouseBtn');
+  const houseEditorCanvas = document.getElementById('houseEditorCanvas');
+  const houseEnabledToggle = document.getElementById('houseEnabledToggle');
+  const houseCamToggle = document.getElementById('houseCamToggle');
+  const callCatHomeBtn = document.getElementById('callCatHomeBtn');
+  const houseWallpaperGrid = document.getElementById('houseWallpaperGrid');
+  const houseFurnitureGrid = document.getElementById('houseFurnitureGrid');
+  const advancedHouseSection = document.getElementById('advancedHouseSection');
+  const advHouseEnabledToggle = document.getElementById('advHouseEnabledToggle');
+  const houseScaleSlider = document.getElementById('houseScaleSlider');
+  const houseScaleValueLabel = document.getElementById('houseScaleValueLabel');
+  const secretVaultBtn = document.getElementById('secretVaultBtn');
+  const vaultDoorIcon = document.getElementById('vaultDoorIcon');
+  const vaultStatusTitle = document.getElementById('vaultStatusTitle');
+  const vaultStatusDesc = document.getElementById('vaultStatusDesc');
+  const vaultQuestsList = document.getElementById('vaultQuestsList');
+  const catTitleBadge = document.getElementById('catTitleBadge');
+  const catDiaryGrid = document.getElementById('catDiaryGrid');
+  const catTitlesGrid = document.getElementById('catTitlesGrid');
+  const weatherCanvas = document.getElementById('weatherCanvas');
+  const personalityButtons = Array.from(document.querySelectorAll('#personalityButtons .pill-btn'));
+  const weatherButtons = Array.from(document.querySelectorAll('#weatherButtons .pill-btn'));
+  const sunbeamToggle = document.getElementById('sunbeamToggle');
+  const darkReactionToggle = document.getElementById('darkReactionToggle');
+  const scrollWindToggle = document.getElementById('scrollWindToggle');
+  const overloadSweatToggle = document.getElementById('overloadSweatToggle');
+  const musicVibeToggle = document.getElementById('musicVibeToggle');
+  const vanillaPresetBtn = document.getElementById('vanillaPresetBtn');
+  const studioPoseGrid = document.getElementById('studioPoseGrid');
+  const studioPlayBtn = document.getElementById('studioPlayBtn');
+  const studioPrevBtn = document.getElementById('studioPrevBtn');
+  const studioNextBtn = document.getElementById('studioNextBtn');
+  const studioLoopBtn = document.getElementById('studioLoopBtn');
+  const studioSpeedBtn = document.getElementById('studioSpeedBtn');
+  const studioFrameInfo = document.getElementById('studioFrameInfo');
   const questsDot = document.getElementById('questsDot');
   const dailyQuestsList = document.getElementById('dailyQuestsList');
   const achievementsList = document.getElementById('achievementsList');
@@ -92,6 +131,8 @@
   const freeDragToggle = document.getElementById('freeDragToggle');
   const freeRoamToggle = document.getElementById('freeRoamToggle');
   const silentModeToggle = document.getElementById('silentModeToggle');
+  const syncCatPosToggle = document.getElementById('syncCatPosToggle');
+  const syncPropsPosToggle = document.getElementById('syncPropsPosToggle');
   const advancedToggleBtn = document.getElementById('advancedToggleBtn');
   const advancedArrow = document.getElementById('advancedArrow');
   const advancedPanel = document.getElementById('advancedPanel');
@@ -105,6 +146,7 @@
   const shopAccGrid = document.getElementById('shopAccGrid');
   const shopTreatGrid = document.getElementById('shopTreatGrid');
   const shopToyGrid = document.getElementById('shopToyGrid');
+  const shopEmoteGrid = document.getElementById('shopEmoteGrid');
   const shopBgGrid = document.getElementById('shopBgGrid');
   const shopSkinGrid = document.getElementById('shopSkinGrid');
   const releaseGiftCard = document.getElementById('releaseGiftCard');
@@ -121,6 +163,7 @@
   const wardrobeMood = document.getElementById('wardrobeMood');
   const colorButtons = Array.from(document.querySelectorAll('.color-btn'));
   const wardrobeRareSkinGrid = document.getElementById('wardrobeRareSkinGrid');
+  const wardrobeEyeColorGrid = document.getElementById('wardrobeEyeColorGrid');
   const wardrobeHatGrid = document.getElementById('wardrobeHatGrid');
   const wardrobeSweaterGrid = document.getElementById('wardrobeSweaterGrid');
   const wardrobeAccGrid = document.getElementById('wardrobeAccGrid');
@@ -166,6 +209,58 @@
 
   let lang = 'en';
   let catName = '';
+  let currentEyeColor = 'default';
+  let equippedTitle = 'none';
+  let personality = 'balanced';
+  let weatherMode = 'none';
+  let activeProps = [];
+  let ownedEmotes = [];
+  let hasHouse = false;
+  let houseEnabled = true;
+  let houseScale = 3;
+  let houseCamEnabled = false;
+  let catAtHome = false;
+  let houseWallpaper = 'cozy_wood';
+  let houseFurniture = [];
+  let draggedHouseItemIdx = -1;
+  let vaultCutsceneRunning = false;
+  const HOUSE_PROP_IDS = ['bed', 'box', 'trampoline', 'scratchpost', 'bowl', 'aquarium', 'skateboard', 'laptop'];
+  let catStats = { minutesTogether: 0, pixelsWalked: 0, totalPets: 0, toyCatches: 0, toyUsage: {} };
+  let vaultProgress = { tabsClosed: 0, pets: 0, yarnSeconds: 0, unlocked: false };
+
+  // Wardrobe Pose & Animation Studio state
+  const STUDIO_POSES = [
+    { id: 'sit' }, { id: 'idle' }, { id: 'walk' }, { id: 'run' },
+    { id: 'happy' }, { id: 'pet' }, { id: 'eat' }, { id: 'yawn' },
+    { id: 'sleep' }, { id: 'focus' }, { id: 'music' }, { id: 'groom' },
+    { id: 'stretch' }, { id: 'held' }, { id: 'sniff' }, { id: 'dig' },
+    { id: 'box', requiresToy: 'box' },
+    { id: 'scratching', requiresToy: 'scratchpost' },
+    { id: 'drink', requiresToy: 'bowl' },
+    { id: 'watch', requiresToy: 'aquarium' },
+    { id: 'skate', requiresToy: 'skateboard' },
+    { id: 'typing', requiresToy: 'laptop' },
+    { id: 'dance', requiresEmote: 'dance' },
+    { id: 'roll', requiresEmote: 'roll' },
+    { id: 'loaf', requiresEmote: 'loaf' },
+    { id: 'blep', requiresEmote: 'blep' },
+    { id: 'backflip', requiresEmote: 'backflip' }
+  ];
+  const STUDIO_SPEEDS = [0.5, 1, 1.5, 2];
+  let studioPose = 'sit';
+  let studioFrameIdx = 0;
+  let studioPlaying = true;
+  let studioLoop = true;
+  let studioSpeedIdx = 1; // 1x
+
+  const TITLE_CATALOG = [
+    { id: 'none', reqAch: null },
+    { id: 'tab_slayer', reqAch: 'tabs100' },
+    { id: 'night_hacker', reqAch: 'pomo5' },
+    { id: 'skate_master', reqAch: 'skater' },
+    { id: 'sleepy_lord', reqAch: 'pet50' },
+    { id: 'collector', reqAch: 'skins3' }
+  ];
   let activeTab = 'menu';
   let pendingDelivery = null;
   let dailyQuests = null;
@@ -264,6 +359,8 @@
     renderShop();
     renderWardrobe();
     renderQuestsAndAchievements();
+    renderHouseUI();
+    updateStudioFrameUI();
   }
 
   function switchTab(nextTab) {
@@ -272,8 +369,9 @@
     activeTab = nextTab;
 
     dockButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === nextTab));
+    if (secretVaultBtn) secretVaultBtn.classList.toggle('active', nextTab === 'vault');
     Object.entries(views).forEach(([id, el]) => {
-      el.classList.toggle('active', id === nextTab);
+      if (el) el.classList.toggle('active', id === nextTab);
     });
 
     if (prevTab === 'shop' && (nextTab === 'menu' || nextTab === 'wardrobe') && pendingDelivery) {
@@ -292,6 +390,12 @@
   dockButtons.forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
+
+  if (secretVaultBtn) {
+    secretVaultBtn.addEventListener('click', () => {
+      switchTab(activeTab === 'vault' ? 'menu' : 'vault');
+    });
+  }
 
   subtabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -475,14 +579,20 @@
         : tr('streakClaim', { reward: nextReward });
     }
 
-    // Achievements
+    // Achievements (7 total!)
     achievementsList.innerHTML = '';
     const achItems = [
       { id: 'first10', label: tr('ach_first10'), cur: Math.min(10, totalTabsClosed), max: 10 },
       { id: 'tabs100', label: tr('ach_tabs100'), cur: Math.min(100, totalTabsClosed), max: 100 },
       { id: 'pomo5', label: tr('ach_pomo5'), cur: Math.min(5, (pomodoro && pomodoro.sessionsCompleted) || 0), max: 5 },
-      { id: 'shop3', label: tr('ach_shop3'), cur: Math.min(3, shopPurchasesCount), max: 3 }
+      { id: 'shop3', label: tr('ach_shop3'), cur: Math.min(3, shopPurchasesCount), max: 3 },
+      { id: 'pet50', label: tr('ach_pet50'), cur: Math.min(50, (catStats && catStats.totalPets) || 0), max: 50 },
+      { id: 'skins3', label: tr('ach_skins3'), cur: Math.min(3, ownedSkins.length), max: 3 },
+      { id: 'skater', label: tr('ach_skater'), cur: Math.min(10, (catStats && catStats.toyCatches) || 0), max: 10 }
     ];
+
+    renderDiaryAndTitles();
+    renderVault();
 
     achItems.forEach((a) => {
       const unlocked = Boolean(achievements && achievements[a.id]);
@@ -653,11 +763,11 @@
       }));
     });
 
-    // 5. Toys (Laser, Mouse, Cardboard Box)
+    // 5. Toys (Cursor toys + Room Builder floor props up to 3!)
     shopToyGrid.innerHTML = '';
     TOYS.forEach((toy) => {
       const isOwned = ownedToys.includes(toy.id);
-      const isActive = activeToy === toy.id;
+      const isActive = activeToy === toy.id || activeProps.includes(toy.id);
       const label = tr(`toy_${toy.id}`);
       shopToyGrid.appendChild(makeShopCard({
         icon: toy.icon,
@@ -674,7 +784,8 @@
             }
             if (res.ok) {
               shopNotice.textContent = '';
-              activeToy = res.activeToy;
+              if (res.activeToy !== undefined) activeToy = res.activeToy;
+              if (Array.isArray(res.activeProps)) activeProps = res.activeProps;
               ownedToys = res.ownedToys || ownedToys;
               updateFishUI(res.fish);
               renderShop();
@@ -685,6 +796,47 @@
         }
       }));
     });
+
+    // 5b. Paid Emote Animations (5 fun & cute animations!)
+    if (shopEmoteGrid && Array.isArray(EMOTES)) {
+      shopEmoteGrid.innerHTML = '';
+      EMOTES.forEach((em) => {
+        const isOwned = ownedEmotes.includes(em.id);
+        const label = tr(`emote_${em.id}`);
+        shopEmoteGrid.appendChild(makeShopCard({
+          icon: em.icon,
+          label,
+          priceText: isOwned ? tr('itemOwned') : `${em.price} 🐟`,
+          isOwned,
+          isEquipped: false,
+          onClick: () => {
+            if (isOwned) {
+              studioPose = em.id;
+              studioFrameIdx = 0;
+              switchTab('wardrobe');
+              renderStudioPoses();
+              updateStudioFrameUI();
+              return;
+            }
+            chrome.runtime.sendMessage({ type: 'BUY_EMOTE', emoteId: em.id }, (res) => {
+              if (!res) return;
+              if (!res.ok && res.reason === 'not_enough_fish') {
+                shopNotice.textContent = tr('needMoreFish', { price: res.price });
+                return;
+              }
+              if (res.ok) {
+                shopNotice.textContent = '';
+                ownedEmotes = res.ownedEmotes || ownedEmotes;
+                updateFishUI(res.fish);
+                renderShop();
+                renderWardrobe();
+                if (res.purchased) playShopPurchaseAnimation(em.icon, label);
+              }
+            });
+          }
+        }));
+      });
+    }
 
     // 6. Backgrounds
     shopBgGrid.innerHTML = '';
@@ -781,7 +933,326 @@
     }));
   }
 
+  function updateTitleBadgeUI() {
+    if (!catTitleBadge) return;
+    if (equippedTitle && equippedTitle !== 'none') {
+      catTitleBadge.textContent = tr(`title_${equippedTitle}`);
+      catTitleBadge.classList.remove('hidden');
+    } else {
+      catTitleBadge.classList.add('hidden');
+    }
+  }
+
+  function renderDiaryAndTitles() {
+    if (catDiaryGrid) {
+      const mins = Math.floor((catStats && catStats.minutesTogether) || 0);
+      const timeStr = mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`;
+      const px = Math.round((catStats && catStats.pixelsWalked) || 0);
+      const distStr = px >= 10000 ? `${(px / 3800).toFixed(1)}m` : `${px}px`;
+      const pets = (catStats && catStats.totalPets) || 0;
+      const usage = (catStats && catStats.toyUsage) || {};
+      let favToyKey = null;
+      let favCount = 0;
+      Object.entries(usage).forEach(([k, v]) => {
+        if (v > favCount) { favCount = v; favToyKey = k; }
+      });
+      const favLabel = favToyKey
+        ? (favToyKey === 'yarn' ? tr('btnYarn') : tr(`toy_${favToyKey}`))
+        : tr('statNone');
+
+      catDiaryGrid.innerHTML = '';
+      [
+        { label: tr('statTime'), val: `⏱️ ${timeStr}` },
+        { label: tr('statDistance'), val: `🐾 ${distStr}` },
+        { label: tr('statPets'), val: `♥ ${pets}` },
+        { label: tr('statFavToy'), val: `🧸 ${favLabel}` }
+      ].forEach((s) => {
+        const box = document.createElement('div');
+        box.className = 'diary-stat';
+        box.innerHTML = `<span class="diary-stat-label">${s.label}</span><span class="diary-stat-val">${s.val}</span>`;
+        catDiaryGrid.appendChild(box);
+      });
+    }
+
+    if (catTitlesGrid) {
+      catTitlesGrid.innerHTML = '';
+      TITLE_CATALOG.forEach((item) => {
+        const unlocked = !item.reqAch || Boolean(achievements && achievements[item.reqAch]);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill-btn' + (equippedTitle === item.id ? ' active' : '') + (unlocked ? '' : ' locked');
+        btn.textContent = (unlocked ? '' : '🔒 ') + tr(`title_${item.id}`);
+        btn.addEventListener('click', () => {
+          if (!unlocked) return;
+          equippedTitle = item.id;
+          chrome.storage.local.set({ equippedTitle: item.id });
+          updateTitleBadgeUI();
+          renderDiaryAndTitles();
+        });
+        catTitlesGrid.appendChild(btn);
+      });
+    }
+    updateTitleBadgeUI();
+  }
+
+  function playVaultUnlockCutscene(onDone) {
+    if (!vaultCutsceneCanvas || vaultCutsceneRunning) {
+      if (onDone) onDone();
+      return;
+    }
+    vaultCutsceneRunning = true;
+    vaultCutsceneCanvas.classList.remove('hidden');
+    if (vaultDoorIcon) vaultDoorIcon.style.display = 'none';
+    if (claimVaultHouseBtn) claimVaultHouseBtn.disabled = true;
+
+    const ctx = vaultCutsceneCanvas.getContext('2d');
+    const W = vaultCutsceneCanvas.width;
+    const H = vaultCutsceneCanvas.height;
+    const catBuf = document.createElement('canvas');
+    catBuf.width = 48;
+    catBuf.height = 40;
+    const houseBuf = document.createElement('canvas');
+    houseBuf.width = 96;
+    houseBuf.height = 84;
+    const startTs = performance.now();
+
+    function drawStep(now) {
+      const elapsed = (now - startTs) / 1000;
+      ctx.clearRect(0, 0, W, H);
+      ctx.imageSmoothingEnabled = false;
+
+      // Bank vault room background
+      ctx.fillStyle = '#1b1630';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#2c2447';
+      ctx.fillRect(0, H - 28, W, 28);
+
+      // Steel Vault Safe Door (right-center)
+      const doorOpen = elapsed >= 1.6;
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(150, 22, 92, 78);
+      ctx.fillStyle = doorOpen ? '#fef08a' : '#64748b';
+      ctx.fillRect(156, 28, 80, 66);
+
+      if (!doorOpen) {
+        // Spinning golden vault wheel!
+        const angle = elapsed > 0.9 ? (elapsed - 0.9) * 8 : 0;
+        ctx.save();
+        ctx.translate(196, 61);
+        ctx.rotate(angle);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-14, 0); ctx.lineTo(14, 0);
+        ctx.moveTo(0, -14); ctx.lineTo(0, 14);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // Vault open -> Cozy Cat House pops out with sparkles!
+        const pop = Math.min(1, (elapsed - 1.6) / 0.55);
+        renderHouseExterior(houseBuf, true, Math.floor(elapsed * 4));
+        const hw = Math.round(78 * pop);
+        const hh = Math.round(68 * pop);
+        ctx.drawImage(houseBuf, 196 - hw / 2, 94 - hh, hw, hh);
+        // Golden sparkles
+        ctx.fillStyle = '#fde047';
+        for (let i = 0; i < 6; i++) {
+          const sx = 152 + ((i * 29 + Math.floor(elapsed * 30)) % 88);
+          const sy = 20 + ((i * 17) % 44);
+          ctx.fillRect(sx, sy, 3, 3);
+        }
+      }
+
+      // Cat walking up to safe, spinning wheel, then celebrating!
+      let catX = 24;
+      let catMode = 'walk';
+      if (elapsed < 0.9) {
+        catX = 24 + (elapsed / 0.9) * 84;
+        catMode = 'walk';
+      } else if (elapsed < 1.6) {
+        catX = 108;
+        catMode = 'scratching';
+      } else {
+        catX = 100;
+        catMode = 'happy';
+      }
+      renderFrame(catBuf, catMode, Math.floor(elapsed * 6), currentColor, false, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
+      ctx.drawImage(catBuf, Math.round(catX), H - 64, 48, 40);
+
+      if (elapsed < 3.2) {
+        requestAnimationFrame(drawStep);
+      } else {
+        vaultCutsceneRunning = false;
+        if (onDone) onDone();
+      }
+    }
+    requestAnimationFrame(drawStep);
+  }
+
+  function renderVault() {
+    if (!vaultQuestsList) return;
+    const vp = vaultProgress || { tabsClosed: 0, pets: 0, yarnSeconds: 0, unlocked: false, claimed: false };
+    const isUnlocked = Boolean(vp.unlocked || (vp.tabsClosed >= 20 && vp.pets >= 10 && vp.yarnSeconds >= 20));
+    const isClaimed = Boolean(vp.claimed || hasHouse);
+
+    if (vaultDoorIcon) {
+      vaultDoorIcon.style.display = vaultCutsceneRunning ? 'none' : '';
+      vaultDoorIcon.textContent = isClaimed ? '🏡' : isUnlocked ? '🔓' : '🔒';
+    }
+    if (vaultStatusTitle) vaultStatusTitle.textContent = isUnlocked ? tr('vaultUnlockedTitle') : tr('vaultLockedBtn');
+    if (vaultStatusDesc) vaultStatusDesc.textContent = isClaimed ? tr('vaultClaimedDesc') : isUnlocked ? tr('vaultUnlockedDesc') : '';
+    if (claimVaultHouseBtn) {
+      claimVaultHouseBtn.classList.toggle('hidden', !isUnlocked || isClaimed);
+      claimVaultHouseBtn.disabled = vaultCutsceneRunning;
+    }
+
+    const items = [
+      { label: tr('vaultQ1'), cur: Math.min(20, Math.floor(vp.tabsClosed || 0)), max: 20, unit: '' },
+      { label: tr('vaultQ2'), cur: Math.min(10, Math.floor(vp.pets || 0)), max: 10, unit: '' },
+      { label: tr('vaultQ3'), cur: Math.min(20, Math.floor(vp.yarnSeconds || 0)), max: 20, unit: 's' }
+    ];
+
+    vaultQuestsList.innerHTML = '';
+    items.forEach((q) => {
+      const done = q.cur >= q.max;
+      const row = document.createElement('div');
+      row.className = 'quest-row' + (done ? ' done' : '');
+      const pct = Math.min(100, Math.round((q.cur / q.max) * 100));
+      row.innerHTML = `
+        <div class="quest-top">
+          <span>${q.label}</span>
+          <span>${done ? '✓' : `${q.cur}${q.unit}/${q.max}${q.unit}`}</span>
+        </div>
+        <div class="quest-bar"><div class="quest-fill" style="width:${pct}%"></div></div>
+      `;
+      vaultQuestsList.appendChild(row);
+    });
+  }
+
+  function renderHouseUI() {
+    if (houseDockBtn) houseDockBtn.classList.toggle('hidden', !hasHouse);
+    if (advancedHouseSection) advancedHouseSection.classList.toggle('hidden', !hasHouse);
+    if (houseEnabledToggle) houseEnabledToggle.checked = houseEnabled;
+    if (advHouseEnabledToggle) advHouseEnabledToggle.checked = houseEnabled;
+    if (houseScaleSlider) houseScaleSlider.value = String(houseScale);
+    if (houseScaleValueLabel) houseScaleValueLabel.textContent = `${Number(houseScale).toFixed(2).replace(/\.00$/, '.0')}×`;
+    if (houseCamToggle) houseCamToggle.checked = houseCamEnabled;
+    if (callCatHomeBtn) callCatHomeBtn.textContent = catAtHome ? tr('houseCallOut') : tr('houseCallIn');
+
+    if (houseWallpaperGrid && Array.isArray(HOUSE_WALLPAPERS)) {
+      houseWallpaperGrid.innerHTML = '';
+      HOUSE_WALLPAPERS.forEach((wp) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill-btn' + (houseWallpaper === wp.id ? ' active' : '');
+        btn.textContent = `${wp.icon} ${tr(`wp_${wp.id}`)}`;
+        btn.addEventListener('click', () => {
+          houseWallpaper = wp.id;
+          chrome.storage.local.set({ houseWallpaper });
+          renderHouseUI();
+        });
+        houseWallpaperGrid.appendChild(btn);
+      });
+    }
+
+    if (houseFurnitureGrid) {
+      houseFurnitureGrid.innerHTML = '';
+      const floorToys = TOYS.filter((tItem) => HOUSE_PROP_IDS.includes(tItem.id) && ownedToys.includes(tItem.id));
+      floorToys.forEach((toy) => {
+        const placed = houseFurniture.some((f) => f.id === toy.id);
+        houseFurnitureGrid.appendChild(makeShopCard({
+          icon: toy.icon,
+          label: tr(`toy_${toy.id}`),
+          priceText: placed ? tr('toyActive') : tr('toyPlay'),
+          isOwned: true,
+          isEquipped: placed,
+          onClick: () => {
+            if (placed) {
+              houseFurniture = houseFurniture.filter((f) => f.id !== toy.id);
+            } else {
+              const slotX = 14 + ((houseFurniture.length * 19) % 72);
+              const slotY = 30 + ((houseFurniture.length * 23) % 55);
+              houseFurniture = [...houseFurniture, { id: toy.id, x: slotX, y: slotY }];
+            }
+            chrome.storage.local.set({ houseFurniture });
+            renderHouseUI();
+          }
+        }));
+      });
+      if (floorToys.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-wardrobe-hint';
+        hint.textContent = tr('wardrobeEmptyHint');
+        houseFurnitureGrid.appendChild(hint);
+      }
+    }
+  }
+
+  function updateStudioFrameUI() {
+    const frames = (FRAMES && FRAMES[studioPose]) || (FRAMES && FRAMES.sit) || [];
+    const total = Math.max(1, frames.length);
+    studioFrameIdx = ((studioFrameIdx % total) + total) % total;
+    if (studioFrameInfo) studioFrameInfo.textContent = `${studioFrameIdx + 1}/${total}`;
+    if (studioPlayBtn) studioPlayBtn.textContent = studioPlaying ? tr('studioPause') : tr('studioPlay');
+    if (studioLoopBtn) studioLoopBtn.classList.toggle('active', studioLoop);
+    if (studioSpeedBtn) studioSpeedBtn.textContent = `${STUDIO_SPEEDS[studioSpeedIdx]}×`;
+    renderFrame(wardrobeCanvas, studioPose, studioFrameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
+  }
+
+  function renderStudioPoses() {
+    if (!studioPoseGrid) return;
+    studioPoseGrid.innerHTML = '';
+    STUDIO_POSES.forEach((p) => {
+      const lockedToy = Boolean(p.requiresToy && !ownedToys.includes(p.requiresToy));
+      const lockedEmote = Boolean(p.requiresEmote && !ownedEmotes.includes(p.requiresEmote));
+      const locked = lockedToy || lockedEmote;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pose-chip' + (studioPose === p.id ? ' active' : '') + (locked ? ' locked' : '');
+      btn.textContent = (locked ? '🔒 ' : '') + tr(`pose_${p.id}`);
+      btn.addEventListener('click', () => {
+        if (locked) {
+          if (wardrobeMood) wardrobeMood.textContent = lockedEmote ? tr('studioLockedEmoteHint') : tr('studioLockedHint');
+          return;
+        }
+        studioPose = p.id;
+        studioFrameIdx = 0;
+        renderStudioPoses();
+        updateStudioFrameUI();
+      });
+      studioPoseGrid.appendChild(btn);
+    });
+  }
+
   function renderWardrobe() {
+    renderStudioPoses();
+    // Eye color selector (works on any skin!)
+    if (wardrobeEyeColorGrid && Array.isArray(EYE_COLORS)) {
+      wardrobeEyeColorGrid.innerHTML = '';
+      EYE_COLORS.forEach((eye) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'eye-btn' + (currentEyeColor === eye.id ? ' active' : '');
+        const dot = document.createElement('span');
+        dot.className = 'eye-dot';
+        dot.style.background = eye.swatch;
+        const lbl = document.createElement('span');
+        lbl.textContent = tr(`eye_${eye.id}`);
+        btn.appendChild(dot);
+        btn.appendChild(lbl);
+        btn.addEventListener('click', () => {
+          currentEyeColor = eye.id;
+          chrome.storage.local.set({ eyeColor: eye.id });
+          renderWardrobe();
+          wardrobeMood.textContent = tr('moodColor');
+        });
+        wardrobeEyeColorGrid.appendChild(btn);
+      });
+    }
+
     // Rare skins unlocked
     wardrobeRareSkinGrid.innerHTML = '';
     RARE_SKINS.filter((s) => ownedSkins.includes(s.id)).forEach((skin) => {
@@ -873,7 +1344,7 @@
     // Toys & Kitten Buddy
     wardrobeToyGrid.innerHTML = '';
     TOYS.filter((tItem) => ownedToys.includes(tItem.id)).forEach((toy) => {
-      const isActive = activeToy === toy.id;
+      const isActive = activeToy === toy.id || activeProps.includes(toy.id);
       wardrobeToyGrid.appendChild(makeShopCard({
         icon: toy.icon,
         label: tr(`toy_${toy.id}`),
@@ -883,7 +1354,8 @@
         onClick: () => {
           chrome.runtime.sendMessage({ type: 'BUY_OR_TOGGLE_TOY', toyId: toy.id }, (res) => {
             if (res && res.ok) {
-              activeToy = res.activeToy;
+              if (res.activeToy !== undefined) activeToy = res.activeToy;
+              if (Array.isArray(res.activeProps)) activeProps = res.activeProps;
               renderShop();
               renderWardrobe();
             }
@@ -1187,18 +1659,29 @@
       'lang',
       'catName',
       'catColor',
+      'eyeColor',
+      'equippedTitle',
+      'personality',
+      'weatherMode',
+      'enableSunbeam',
+      'enableDarkReaction',
+      'enableScrollWind',
+      'enableOverloadSweat',
+      'enableMusicVibe',
       'ownedHats', 'equippedHat',
       'ownedSweaters', 'equippedSweater',
       'ownedAccessories', 'equippedAccessory',
-      'ownedToys', 'activeToy',
+      'ownedToys', 'activeToy', 'activeProps', 'ownedEmotes',
+      'hasHouse', 'houseEnabled', 'houseScale', 'houseCamEnabled', 'catAtHome', 'houseWallpaper', 'houseFurniture',
       'ownedBackgrounds', 'equippedBackground',
       'ownedSkins',
       'hasKitten', 'kittenEnabled',
       'catScale',
       'yarnMode',
-      'visible', 'silentMode', 'hiddenDomains', 'allowFreeDrag', 'allowFreeRoam',
+      'visible', 'silentMode', 'syncCatPosition', 'syncPropsPosition', 'hiddenDomains', 'allowFreeDrag', 'allowFreeRoam',
       'tabsClosed', 'fish', 'xp', 'level', 'stats',
       'dailyQuests', 'dailyStreak', 'releaseGiftClaimed', 'minigameCooldownUntil', 'achievements', 'shopPurchasesCount',
+      'catStats', 'vaultProgress',
       'sleepyDomains', 'sleepyLimitMinutes', 'isActiveSiteSleepy', 'sleepySinceTs',
       'activeTabAudible',
       'pomodoro'
@@ -1216,6 +1699,29 @@
       minigameCooldownUntil = Number(data.minigameCooldownUntil) || 0;
       achievements = data.achievements || {};
       setActiveColorUI(data.catColor || 'ginger');
+      currentEyeColor = data.eyeColor || 'default';
+      equippedTitle = data.equippedTitle || 'none';
+      personality = data.personality || 'balanced';
+      weatherMode = data.weatherMode || 'none';
+      activeProps = Array.isArray(data.activeProps) ? data.activeProps : [];
+      ownedEmotes = Array.isArray(data.ownedEmotes) ? data.ownedEmotes : [];
+      hasHouse = Boolean(data.hasHouse);
+      houseEnabled = data.houseEnabled !== false;
+      houseScale = Math.max(1.5, Math.min(5, Number(data.houseScale) || 3));
+      houseCamEnabled = Boolean(data.houseCamEnabled);
+      catAtHome = Boolean(data.catAtHome);
+      houseWallpaper = data.houseWallpaper || 'cozy_wood';
+      houseFurniture = Array.isArray(data.houseFurniture) ? data.houseFurniture : [];
+      renderHouseUI();
+      catStats = data.catStats || catStats;
+      vaultProgress = data.vaultProgress || vaultProgress;
+      personalityButtons.forEach((b) => b.classList.toggle('active', b.dataset.personality === personality));
+      weatherButtons.forEach((b) => b.classList.toggle('active', b.dataset.weather === weatherMode));
+      if (sunbeamToggle) sunbeamToggle.checked = data.enableSunbeam !== false;
+      if (darkReactionToggle) darkReactionToggle.checked = data.enableDarkReaction !== false;
+      if (scrollWindToggle) scrollWindToggle.checked = data.enableScrollWind !== false;
+      if (overloadSweatToggle) overloadSweatToggle.checked = data.enableOverloadSweat !== false;
+      if (musicVibeToggle) musicVibeToggle.checked = data.enableMusicVibe !== false;
       ownedHats = Array.isArray(data.ownedHats) ? data.ownedHats : [];
       equippedHat = data.equippedHat || 'none';
       ownedSweaters = Array.isArray(data.ownedSweaters) ? data.ownedSweaters : [];
@@ -1248,6 +1754,8 @@
           });
         }
       }
+      if (syncCatPosToggle) syncCatPosToggle.checked = Boolean(data.syncCatPosition);
+      if (syncPropsPosToggle) syncPropsPosToggle.checked = Boolean(data.syncPropsPosition);
       tabsClosedEl.textContent = String(data.tabsClosed || 0);
       fishCount = data.fish || 0;
       currentXp = data.xp || 0;
@@ -1274,8 +1782,8 @@
         : '';
 
       applyTranslations();
-      renderFrame(canvas, previewMode, frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory);
-      renderFrame(wardrobeCanvas, 'sit', frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory);
+      renderFrame(canvas, previewMode, frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
+      renderFrame(wardrobeCanvas, 'sit', frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
     }
   );
 
@@ -1323,6 +1831,27 @@
       chrome.storage.local.get(['xp', 'level'], (d) => updateXPUI(d.xp, d.level));
     }
     if (changes.catColor && changes.catColor.newValue) { setActiveColorUI(changes.catColor.newValue); renderShop(); renderWardrobe(); }
+    if (changes.eyeColor) { currentEyeColor = changes.eyeColor.newValue || 'default'; renderWardrobe(); }
+    if (changes.equippedTitle) { equippedTitle = changes.equippedTitle.newValue || 'none'; renderDiaryAndTitles(); }
+    if (changes.activeProps) { activeProps = Array.isArray(changes.activeProps.newValue) ? changes.activeProps.newValue : []; renderShop(); renderWardrobe(); }
+    if (changes.ownedEmotes) { ownedEmotes = Array.isArray(changes.ownedEmotes.newValue) ? changes.ownedEmotes.newValue : []; renderShop(); renderWardrobe(); }
+    if (changes.hasHouse) { hasHouse = Boolean(changes.hasHouse.newValue); renderHouseUI(); renderVault(); }
+    if (changes.houseEnabled) { houseEnabled = Boolean(changes.houseEnabled.newValue); renderHouseUI(); }
+    if (changes.houseScale) { houseScale = Math.max(1.5, Math.min(5, Number(changes.houseScale.newValue) || 3)); renderHouseUI(); }
+    if (changes.houseCamEnabled) { houseCamEnabled = Boolean(changes.houseCamEnabled.newValue); renderHouseUI(); }
+    if (changes.catAtHome) { catAtHome = Boolean(changes.catAtHome.newValue); renderHouseUI(); }
+    if (changes.houseWallpaper) { houseWallpaper = changes.houseWallpaper.newValue || 'cozy_wood'; renderHouseUI(); }
+    if (changes.houseFurniture) { houseFurniture = Array.isArray(changes.houseFurniture.newValue) ? changes.houseFurniture.newValue : []; renderHouseUI(); }
+    if (changes.catStats) { catStats = changes.catStats.newValue || catStats; renderDiaryAndTitles(); renderQuestsAndAchievements(); }
+    if (changes.vaultProgress) { vaultProgress = changes.vaultProgress.newValue || vaultProgress; renderVault(); }
+    if (changes.personality) {
+      personality = changes.personality.newValue || 'balanced';
+      personalityButtons.forEach((b) => b.classList.toggle('active', b.dataset.personality === personality));
+    }
+    if (changes.weatherMode) {
+      weatherMode = changes.weatherMode.newValue || 'none';
+      weatherButtons.forEach((b) => b.classList.toggle('active', b.dataset.weather === weatherMode));
+    }
     if (changes.ownedHats) { ownedHats = changes.ownedHats.newValue || []; renderShop(); renderWardrobe(); }
     if (changes.equippedHat) { equippedHat = changes.equippedHat.newValue || 'none'; renderShop(); renderWardrobe(); }
     if (changes.ownedSweaters) { ownedSweaters = changes.ownedSweaters.newValue || []; renderShop(); renderWardrobe(); }
@@ -1351,6 +1880,8 @@
     if (changes.allowFreeDrag) freeDragToggle.checked = Boolean(changes.allowFreeDrag.newValue);
     if (changes.allowFreeRoam) freeRoamToggle.checked = Boolean(changes.allowFreeRoam.newValue);
     if (changes.silentMode && silentModeToggle) silentModeToggle.checked = Boolean(changes.silentMode.newValue);
+    if (changes.syncCatPosition && syncCatPosToggle) syncCatPosToggle.checked = Boolean(changes.syncCatPosition.newValue);
+    if (changes.syncPropsPosition && syncPropsPosToggle) syncPropsPosToggle.checked = Boolean(changes.syncPropsPosition.newValue);
     if (changes.sleepyDomains) { sleepyDomains = changes.sleepyDomains.newValue || []; renderSleepyChips(); renderCurrentSiteRow(); }
     if (changes.sleepyLimitMinutes) { sleepyLimitMinutes = Number(changes.sleepyLimitMinutes.newValue) || 5; sleepyLimitSelect.value = String(sleepyLimitMinutes); }
     if (changes.isActiveSiteSleepy) isActiveSiteSleepy = Boolean(changes.isActiveSiteSleepy.newValue);
@@ -1479,6 +2010,204 @@
     });
   }
 
+  if (syncCatPosToggle) {
+    syncCatPosToggle.addEventListener('change', () => {
+      const enabled = syncCatPosToggle.checked;
+      chrome.storage.local.set({ syncCatPosition: enabled });
+      moodText.textContent = enabled ? tr('moodSyncCatOn') : tr('moodSyncCatOff');
+    });
+  }
+
+  if (syncPropsPosToggle) {
+    syncPropsPosToggle.addEventListener('change', () => {
+      const enabled = syncPropsPosToggle.checked;
+      chrome.storage.local.set({ syncPropsPosition: enabled });
+      moodText.textContent = enabled ? tr('moodSyncPropsOn') : tr('moodSyncPropsOff');
+    });
+  }
+
+  personalityButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      personality = btn.dataset.personality || 'balanced';
+      personalityButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      chrome.storage.local.set({ personality });
+    });
+  });
+
+  weatherButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      weatherMode = btn.dataset.weather || 'none';
+      weatherButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      chrome.storage.local.set({ weatherMode });
+    });
+  });
+
+  if (sunbeamToggle) sunbeamToggle.addEventListener('change', () => chrome.storage.local.set({ enableSunbeam: sunbeamToggle.checked }));
+  if (darkReactionToggle) darkReactionToggle.addEventListener('change', () => chrome.storage.local.set({ enableDarkReaction: darkReactionToggle.checked }));
+  if (scrollWindToggle) scrollWindToggle.addEventListener('change', () => chrome.storage.local.set({ enableScrollWind: scrollWindToggle.checked }));
+  if (overloadSweatToggle) overloadSweatToggle.addEventListener('change', () => chrome.storage.local.set({ enableOverloadSweat: overloadSweatToggle.checked }));
+  if (musicVibeToggle) musicVibeToggle.addEventListener('change', () => chrome.storage.local.set({ enableMusicVibe: musicVibeToggle.checked }));
+
+  if (vanillaPresetBtn) {
+    vanillaPresetBtn.addEventListener('click', () => {
+      if (silentModeToggle) silentModeToggle.checked = true;
+      if (sunbeamToggle) sunbeamToggle.checked = false;
+      if (darkReactionToggle) darkReactionToggle.checked = false;
+      if (scrollWindToggle) scrollWindToggle.checked = false;
+      if (overloadSweatToggle) overloadSweatToggle.checked = false;
+      if (musicVibeToggle) musicVibeToggle.checked = false;
+      weatherMode = 'none';
+      weatherButtons.forEach((b) => b.classList.toggle('active', b.dataset.weather === 'none'));
+      const patch = {
+        silentMode: true,
+        enableSunbeam: false,
+        enableDarkReaction: false,
+        enableScrollWind: false,
+        enableOverloadSweat: false,
+        enableMusicVibe: false,
+        weatherMode: 'none'
+      };
+      chrome.storage.local.set(patch);
+      if (chrome.storage.sync) { try { chrome.storage.sync.set({ silentMode: true }); } catch (_) {} }
+      moodText.textContent = tr('vanillaApplied');
+    });
+  }
+
+  // Wardrobe Animation Studio playback controls
+  if (studioPlayBtn) {
+    studioPlayBtn.addEventListener('click', () => {
+      studioPlaying = !studioPlaying;
+      updateStudioFrameUI();
+    });
+  }
+  if (studioPrevBtn) {
+    studioPrevBtn.addEventListener('click', () => {
+      studioPlaying = false;
+      studioFrameIdx -= 1;
+      updateStudioFrameUI();
+    });
+  }
+  if (studioNextBtn) {
+    studioNextBtn.addEventListener('click', () => {
+      studioPlaying = false;
+      studioFrameIdx += 1;
+      updateStudioFrameUI();
+    });
+  }
+  if (studioLoopBtn) {
+    studioLoopBtn.addEventListener('click', () => {
+      studioLoop = !studioLoop;
+      updateStudioFrameUI();
+    });
+  }
+  if (studioSpeedBtn) {
+    studioSpeedBtn.addEventListener('click', () => {
+      studioSpeedIdx = (studioSpeedIdx + 1) % STUDIO_SPEEDS.length;
+      updateStudioFrameUI();
+    });
+  }
+
+  // Vault Unlock Cutscene -> Claim Cozy Cat House!
+  if (claimVaultHouseBtn) {
+    claimVaultHouseBtn.addEventListener('click', () => {
+      playVaultUnlockCutscene(() => {
+        chrome.runtime.sendMessage({ type: 'CLAIM_VAULT_HOUSE' }, (res) => {
+          if (res && res.ok) {
+            hasHouse = true;
+            houseEnabled = true;
+            vaultProgress = res.vaultProgress || vaultProgress;
+            renderVault();
+            renderHouseUI();
+            switchTab('house');
+          }
+        });
+      });
+    });
+  }
+
+  // House tab toggles & Sims-4 style Drag-and-Drop Furniture Editor!
+  if (houseEnabledToggle) {
+    houseEnabledToggle.addEventListener('change', () => {
+      houseEnabled = houseEnabledToggle.checked;
+      chrome.storage.local.set(houseEnabled ? { houseEnabled: true } : { houseEnabled: false, catAtHome: false });
+      renderHouseUI();
+    });
+  }
+  if (advHouseEnabledToggle) {
+    advHouseEnabledToggle.addEventListener('change', () => {
+      houseEnabled = advHouseEnabledToggle.checked;
+      chrome.storage.local.set(houseEnabled ? { houseEnabled: true } : { houseEnabled: false, catAtHome: false });
+      renderHouseUI();
+    });
+  }
+  if (houseScaleSlider) {
+    houseScaleSlider.addEventListener('input', () => {
+      houseScale = Math.max(1.5, Math.min(5, Number(houseScaleSlider.value) || 3));
+      if (houseScaleValueLabel) houseScaleValueLabel.textContent = `${houseScale.toFixed(2).replace(/\.00$/, '.0')}×`;
+      chrome.storage.local.set({ houseScale });
+    });
+  }
+  if (houseCamToggle) {
+    houseCamToggle.addEventListener('change', () => {
+      houseCamEnabled = houseCamToggle.checked;
+      chrome.storage.local.set({ houseCamEnabled });
+    });
+  }
+  if (callCatHomeBtn) {
+    callCatHomeBtn.addEventListener('click', () => {
+      catAtHome = !catAtHome;
+      chrome.storage.local.set({ catAtHome });
+      renderHouseUI();
+    });
+  }
+
+  if (houseEditorCanvas) {
+    const getNormFromPointer = (e) => {
+      const rect = houseEditorCanvas.getBoundingClientRect();
+      const rx = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const ry = (e.clientY - rect.top) / Math.max(1, rect.height);
+      const floorX = Math.max(0, Math.min(100, Math.round(rx * 100)));
+      const floorY = Math.max(0, Math.min(100, Math.round(((ry - 0.56) / 0.42) * 100)));
+      return { x: floorX, y: floorY };
+    };
+
+    houseEditorCanvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || houseFurniture.length === 0) return;
+      const pt = getNormFromPointer(e);
+      let bestIdx = -1;
+      let bestDist = 26;
+      houseFurniture.forEach((item, idx) => {
+        const d = Math.hypot((item.x || 0) - pt.x, (item.y || 0) - pt.y);
+        if (d < bestDist) { bestDist = d; bestIdx = idx; }
+      });
+      if (bestIdx >= 0) {
+        draggedHouseItemIdx = bestIdx;
+        houseEditorCanvas.classList.add('dragging');
+        houseEditorCanvas.setPointerCapture(e.pointerId);
+      }
+    });
+
+    houseEditorCanvas.addEventListener('pointermove', (e) => {
+      if (draggedHouseItemIdx < 0 || !houseFurniture[draggedHouseItemIdx]) return;
+      const pt = getNormFromPointer(e);
+      houseFurniture[draggedHouseItemIdx] = {
+        ...houseFurniture[draggedHouseItemIdx],
+        x: pt.x,
+        y: pt.y
+      };
+    });
+
+    const endHouseDrag = (e) => {
+      if (draggedHouseItemIdx < 0) return;
+      draggedHouseItemIdx = -1;
+      houseEditorCanvas.classList.remove('dragging');
+      try { houseEditorCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      chrome.storage.local.set({ houseFurniture });
+    };
+    houseEditorCanvas.addEventListener('pointerup', endHouseDrag);
+    houseEditorCanvas.addEventListener('pointercancel', endHouseDrag);
+  }
+
   advancedToggleBtn.addEventListener('click', () => {
     const isHidden = advancedPanel.classList.toggle('hidden');
     advancedArrow.textContent = isHidden ? '▾' : '▴';
@@ -1599,7 +2328,7 @@
       const sprite = document.createElement('canvas');
       sprite.width = 192;
       sprite.height = 160;
-      renderFrame(sprite, 'happy', 0, currentColor, false, equippedHat, equippedSweater, equippedAccessory);
+      renderFrame(sprite, studioPose, studioFrameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
       c.imageSmoothingEnabled = false;
       if (currentColor === 'ghost') {
         c.save();
@@ -1612,12 +2341,13 @@
         c.drawImage(sprite, 204, 108, 192, 160);
       }
 
-      // Cat name & level title
+      // Cat name & equipped title
       const displayName = (catName && catName.trim()) ? catName.trim() : 'TabCat';
+      const titleSuffix = equippedTitle && equippedTitle !== 'none' ? ` — ${tr(`title_${equippedTitle}`)}` : '';
       c.fillStyle = textColor;
       c.textAlign = 'center';
-      c.font = '800 32px system-ui, -apple-system, Segoe UI, sans-serif';
-      c.fillText(displayName, 300, 66);
+      c.font = '800 28px system-ui, -apple-system, Segoe UI, sans-serif';
+      c.fillText(displayName + titleSuffix, 300, 66);
 
       // Stats pills line
       c.font = '700 18px system-ui, -apple-system, Segoe UI, sans-serif';
@@ -1626,7 +2356,7 @@
       // Subtle footer badge
       c.globalAlpha = 0.72;
       c.font = '700 14px system-ui, -apple-system, Segoe UI, sans-serif';
-      c.fillText('TabCat v1.1  •  Pixel Browser Pet 🐾', 300, 372);
+      c.fillText('TabCat v1.2.0.5  •  Pixel Browser Pet 🐾', 300, 372);
       c.globalAlpha = 1;
 
       const safeFile = displayName.toLowerCase().replace(/[^a-z0-9_-]+/g, '') || 'tabcat';
@@ -1647,7 +2377,7 @@
   if (exportSaveBtn) {
     exportSaveBtn.addEventListener('click', () => {
       chrome.storage.local.get(null, (allData) => {
-        const blob = new Blob([JSON.stringify({ app: 'TabCat', version: '1.1', data: allData }, null, 2)], {
+        const blob = new Blob([JSON.stringify({ app: 'TabCat', version: '1.2.0.5', data: allData }, null, 2)], {
           type: 'application/json'
         });
         const url = URL.createObjectURL(blob);
@@ -1791,7 +2521,7 @@
         drops = nextDrops;
 
         // Draw our real pixel cat!
-        renderFrame(mgSprite, 'walk', Math.floor(elapsed * 8) % 4, currentColor, mgKeys.left, equippedHat, equippedSweater, equippedAccessory);
+        renderFrame(mgSprite, 'walk', Math.floor(elapsed * 8) % 4, currentColor, mgKeys.left, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
         mctx.imageSmoothingEnabled = false;
         mctx.drawImage(mgSprite, Math.round(mgCatX - 24), mh - 42, 48, 40);
 
@@ -1835,10 +2565,101 @@
       previewMode = modeToDraw;
     }
     const isGhost = currentColor === 'ghost';
+    const isLava = currentColor === 'lava';
+    const isHolo = currentColor === 'holo';
     canvas.classList.toggle('ghost-glow', isGhost);
     wardrobeCanvas.classList.toggle('ghost-glow', isGhost);
+    canvas.classList.toggle('lava-glow', isLava);
+    wardrobeCanvas.classList.toggle('lava-glow', isLava);
+    canvas.classList.toggle('holo-glow', isHolo);
+    wardrobeCanvas.classList.toggle('holo-glow', isHolo);
     frameIdx = (frameIdx + 1) % 2;
-    renderFrame(canvas, modeToDraw, frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory);
-    renderFrame(wardrobeCanvas, previewMode === 'happy' ? 'happy' : 'sit', frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory);
+    renderFrame(canvas, modeToDraw, frameIdx, currentColor, false, equippedHat, equippedSweater, equippedAccessory, { eyeColor: currentEyeColor });
+    if (houseEditorCanvas && activeTab === 'house' && renderHouseInterior) {
+      renderHouseInterior(houseEditorCanvas, {
+        wallpaper: houseWallpaper,
+        furniture: houseFurniture,
+        tick: Math.floor(Date.now() / 400),
+        cat: catAtHome ? {
+          visible: true, xNorm: 0.5, yNorm: 0.55, mode: 'sit', frameIdx,
+          color: currentColor, eyeColor: currentEyeColor, facingLeft: false,
+          hat: equippedHat, sweater: equippedSweater, acc: equippedAccessory
+        } : null
+      });
+    }
   }, 400);
+
+  // Wardrobe Animation Studio dedicated ticker (supports speed, pause, loop & frame stepping!)
+  let lastStudioTick = performance.now();
+  function studioLoopTick(now) {
+    const baseMs =
+      studioPose === 'run' ? 140 :
+      studioPose === 'walk' ? 210 :
+      studioPose === 'typing' ? 180 :
+      studioPose === 'scratching' ? 210 :
+      studioPose === 'happy' || studioPose === 'skate' ? 220 :
+      studioPose === 'sleep' ? 850 : 420;
+    const interval = baseMs / STUDIO_SPEEDS[studioSpeedIdx];
+    if (studioPlaying && now - lastStudioTick >= interval) {
+      lastStudioTick = now;
+      const frames = (FRAMES && FRAMES[studioPose]) || (FRAMES && FRAMES.sit) || [];
+      const total = Math.max(1, frames.length);
+      if (studioFrameIdx + 1 < total) {
+        studioFrameIdx += 1;
+      } else if (studioLoop) {
+        studioFrameIdx = 0;
+      } else {
+        studioPlaying = false;
+      }
+      updateStudioFrameUI();
+    }
+    requestAnimationFrame(studioLoopTick);
+  }
+  requestAnimationFrame(studioLoopTick);
+
+  // Cozy Weather Canvas overlay (snow / rain / fireflies)
+  const weatherParticles = Array.from({ length: 28 }, () => ({
+    x: Math.random() * 320,
+    y: Math.random() * 170,
+    vx: (Math.random() - 0.5) * 16,
+    vy: 18 + Math.random() * 30,
+    r: 1.5 + Math.random() * 2,
+    phase: Math.random() * Math.PI * 2
+  }));
+  let lastWeatherTs = performance.now();
+  function renderWeatherLoop(now) {
+    if (weatherCanvas) {
+      const dt = Math.min(0.05, (now - lastWeatherTs) / 1000);
+      lastWeatherTs = now;
+      const wctx = weatherCanvas.getContext('2d');
+      wctx.clearRect(0, 0, weatherCanvas.width, weatherCanvas.height);
+      if (weatherMode !== 'none') {
+        weatherParticles.forEach((p) => {
+          if (weatherMode === 'snow') {
+            p.y += p.vy * 0.6 * dt;
+            p.x += Math.sin(now * 0.002 + p.phase) * 14 * dt;
+            if (p.y > 175) { p.y = -4; p.x = Math.random() * 320; }
+            wctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            wctx.fillRect(Math.round(p.x), Math.round(p.y), Math.ceil(p.r), Math.ceil(p.r));
+          } else if (weatherMode === 'rain') {
+            p.y += p.vy * 3.8 * dt;
+            p.x -= 28 * dt;
+            if (p.y > 175) { p.y = -8; p.x = Math.random() * 340; }
+            wctx.fillStyle = 'rgba(125, 211, 252, 0.65)';
+            wctx.fillRect(Math.round(p.x), Math.round(p.y), 1.5, 7);
+          } else if (weatherMode === 'fireflies') {
+            p.x += Math.sin(now * 0.0014 + p.phase) * 16 * dt;
+            p.y += Math.cos(now * 0.0012 + p.phase * 1.3) * 12 * dt;
+            if (p.x < 0) p.x = 320; if (p.x > 320) p.x = 0;
+            if (p.y < 0) p.y = 170; if (p.y > 170) p.y = 0;
+            const alpha = 0.35 + 0.65 * Math.abs(Math.sin(now * 0.003 + p.phase));
+            wctx.fillStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
+            wctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+          }
+        });
+      }
+    }
+    requestAnimationFrame(renderWeatherLoop);
+  }
+  requestAnimationFrame(renderWeatherLoop);
 })();

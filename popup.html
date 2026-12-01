@@ -28,6 +28,10 @@
         <span class="dock-label" data-i18n="navQuests">Квесты</span>
         <span id="questsDot" class="dock-dot hidden"></span>
       </button>
+      <button class="dock-btn hidden" data-tab="house" type="button" id="houseDockBtn">
+        <span class="dock-icon">🏡</span>
+        <span class="dock-label" data-i18n="navHouse">Дом</span>
+      </button>
     </div>
   </nav>
 
@@ -38,6 +42,7 @@
         <div class="title-row">
           <h1 id="appTitle" class="title">TabCat</h1>
           <span id="levelBadge" class="level-badge">Ур. 1</span>
+          <span id="catTitleBadge" class="title-badge hidden"></span>
         </div>
         <div class="xp-bar-wrap" title="Опыт котика">
           <div id="xpBarFill" class="xp-bar-fill" style="width: 0%"></div>
@@ -67,6 +72,7 @@
     <!-- ==================== VIEW 1: MENU ==================== -->
     <main id="view-menu" class="view active">
       <section class="stage">
+        <canvas id="weatherCanvas" class="weather-canvas" width="320" height="170"></canvas>
         <div class="stage-status" id="sleepStatusBadge">Бодрый 🐾</div>
         <canvas id="previewCanvas" width="96" height="80"></canvas>
         <div id="previewMood" class="mood-text">Мур-мур! Я рядом ♥</div>
@@ -217,6 +223,89 @@
           </div>
 
           <div class="advanced-row">
+            <label class="toggle-row">
+              <span data-i18n="toggleSyncCatPos">Синхронизация позиции кота между вкладками</span>
+              <input type="checkbox" id="syncCatPosToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+            <label class="toggle-row" style="margin-top: 5px;">
+              <span data-i18n="toggleSyncPropsPos">Синхронизация лежанки, батута и коробки</span>
+              <input type="checkbox" id="syncPropsPosToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="advanced-row">
+            <div class="advanced-label">
+              <span data-i18n="personalityLabel">🧠 Характер кота</span>
+            </div>
+            <div class="pill-buttons" id="personalityButtons">
+              <button class="pill-btn active" data-personality="balanced" type="button" data-i18n="pers_balanced">Обычный</button>
+              <button class="pill-btn" data-personality="lazy" type="button" data-i18n="pers_lazy">Лежебока</button>
+              <button class="pill-btn" data-personality="playful" type="button" data-i18n="pers_playful">Игривый</button>
+              <button class="pill-btn" data-personality="work" type="button" data-i18n="pers_work">Умник</button>
+              <button class="pill-btn" data-personality="curious" type="button" data-i18n="pers_curious">Любопытный</button>
+            </div>
+          </div>
+
+          <div class="advanced-row">
+            <div class="advanced-label">
+              <span data-i18n="weatherLabel">🌦️ Погода в домике</span>
+            </div>
+            <div class="pill-buttons" id="weatherButtons">
+              <button class="pill-btn active" data-weather="none" type="button" data-i18n="weather_none">Ясно</button>
+              <button class="pill-btn" data-weather="snow" type="button" data-i18n="weather_snow">❄️ Снег</button>
+              <button class="pill-btn" data-weather="rain" type="button" data-i18n="weather_rain">🌧️ Дождь</button>
+              <button class="pill-btn" data-weather="fireflies" type="button" data-i18n="weather_fireflies">✨ Светлячки</button>
+            </div>
+          </div>
+
+          <div class="advanced-row">
+            <div class="advanced-label">
+              <span data-i18n="ambientTogglesLabel">🎛️ Тонкая настройка реакций</span>
+            </div>
+            <label class="toggle-row compact-toggle">
+              <span data-i18n="toggleSunbeam">☀️ Солнечный лучик на экране</span>
+              <input type="checkbox" id="sunbeamToggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <label class="toggle-row compact-toggle">
+              <span data-i18n="toggleDarkReaction">🌙 Реакция на тёмную тему сайта</span>
+              <input type="checkbox" id="darkReactionToggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <label class="toggle-row compact-toggle">
+              <span data-i18n="toggleScrollWind">💨 Реакция на быстрый скролл</span>
+              <input type="checkbox" id="scrollWindToggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <label class="toggle-row compact-toggle">
+              <span data-i18n="toggleOverloadSweat">💦 Реакция на >15 вкладок</span>
+              <input type="checkbox" id="overloadSweatToggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <label class="toggle-row compact-toggle">
+              <span data-i18n="toggleMusicVibe">🎧 Танцы под музыку на вкладке</span>
+              <input type="checkbox" id="musicVibeToggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <button id="vanillaPresetBtn" class="mini-btn vanilla-btn" type="button" data-i18n="btnVanillaPreset">🐾 Ванильный режим (только кот)</button>
+          </div>
+
+          <div id="advancedHouseSection" class="advanced-row hidden">
+            <label class="toggle-row compact-toggle">
+              <span data-i18n="houseToggleOnPage">Показывать домик на страницах</span>
+              <input type="checkbox" id="advHouseEnabledToggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <div class="advanced-label" style="margin-top:6px;">
+              <span data-i18n="houseSizeLabel">🏡 Размер домика на экране</span>
+              <span id="houseScaleValueLabel" class="scale-value">3.0×</span>
+            </div>
+            <input id="houseScaleSlider" type="range" min="1.5" max="5" step="0.25" value="3" style="width:100%;accent-color:#eb8434;cursor:pointer;" />
+          </div>
+
+          <div class="advanced-row">
             <div class="save-buttons">
               <button id="exportSaveBtn" class="mini-btn" type="button" data-i18n="exportSave">💾 Экспорт сейва</button>
               <button id="importSaveBtn" class="mini-btn" type="button" data-i18n="importSave">📂 Импорт сейва</button>
@@ -279,6 +368,10 @@
           <div class="section-label" data-i18n="shopToys">🧸 Игрушки</div>
           <div id="shopToyGrid" class="shop-grid shop-grid-3"></div>
         </section>
+        <section class="section shop-box">
+          <div class="section-label" data-i18n="shopEmotes">🎭 Анимации и эмоции</div>
+          <div id="shopEmoteGrid" class="shop-grid shop-grid-3"></div>
+        </section>
       </div>
 
       <div id="subtab-world" class="shop-subpanel">
@@ -318,6 +411,19 @@
         <button id="snapshotCatBtn" class="snapshot-btn" type="button" data-i18n="btnSnapshotCat">📸 Сфоткать</button>
         <canvas id="wardrobeCanvas" width="96" height="80"></canvas>
         <div id="wardrobeMood" class="mood-text"></div>
+        <div class="studio-controls">
+          <button id="studioPlayBtn" class="studio-btn" type="button" data-i18n="studioPause">⏸ Пауза</button>
+          <button id="studioPrevBtn" class="studio-btn" type="button" title="Prev frame">⏮</button>
+          <span id="studioFrameInfo" class="studio-frame-info">1/2</span>
+          <button id="studioNextBtn" class="studio-btn" type="button" title="Next frame">⏭</button>
+          <button id="studioLoopBtn" class="studio-btn active" type="button" title="Loop">🔁</button>
+          <button id="studioSpeedBtn" class="studio-btn" type="button" title="Speed">1×</button>
+        </div>
+      </section>
+
+      <section class="section shop-box">
+        <div class="section-label" data-i18n="studioPoseLabel">🎭 Поза / эмоция для фото</div>
+        <div id="studioPoseGrid" class="studio-pose-grid"></div>
       </section>
 
       <section class="section shop-box">
@@ -348,6 +454,11 @@
           </button>
         </div>
         <div id="wardrobeRareSkinGrid" class="shop-grid" style="margin-top:6px;"></div>
+      </section>
+
+      <section class="section shop-box">
+        <div class="section-label" data-i18n="eyeColorLabel">Цвет глаз</div>
+        <div id="wardrobeEyeColorGrid" class="eye-color-grid"></div>
       </section>
 
       <section class="section shop-box">
@@ -398,10 +509,79 @@
       </section>
 
       <section class="section shop-box">
+        <div class="section-label" data-i18n="diaryLabel">📖 Дневник и статистика кота</div>
+        <div id="catDiaryGrid" class="diary-grid"></div>
+      </section>
+
+      <section class="section shop-box">
+        <div class="section-label" data-i18n="titlesLabel">👑 Кошачий титул</div>
+        <div id="catTitlesGrid" class="pill-buttons"></div>
+      </section>
+
+      <section class="section shop-box">
         <div class="section-label" data-i18n="achievementsLabel">🏅 Достижения</div>
         <div id="achievementsList" class="quest-list"></div>
       </section>
     </main>
+
+    <!-- ==================== VIEW 5: SECRET BANK VAULT ==================== -->
+    <main id="view-vault" class="view">
+      <div class="view-hero">
+        <h2 class="view-title" data-i18n="vaultTitle">Секретный Банк 🏦</h2>
+        <p class="view-subtitle" data-i18n="vaultSubtitle">Выполни 3 испытания, чтобы открыть хранилище и получить тайную награду</p>
+      </div>
+
+      <section class="section vault-card">
+        <canvas id="vaultCutsceneCanvas" class="vault-cutscene-canvas hidden" width="280" height="128"></canvas>
+        <div id="vaultDoorIcon" class="vault-door-icon">🔒</div>
+        <div id="vaultStatusTitle" class="vault-status-title" data-i18n="vaultLockedBtn">🔒 Хранилище заперто</div>
+        <div id="vaultStatusDesc" class="vault-status-desc"></div>
+        <button id="claimVaultHouseBtn" class="vault-open-btn hidden" type="button" data-i18n="vaultOpenBtn">🏦 Открыть сейф и забрать Домик!</button>
+        <div id="vaultQuestsList" class="quest-list" style="margin-top:8px;"></div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 6: COZY CAT HOUSE (SIMS EDITOR) ==================== -->
+    <main id="view-house" class="view">
+      <div class="view-hero">
+        <h2 class="view-title" data-i18n="houseTitle">Домик котика 🏡</h2>
+        <p class="view-subtitle" data-i18n="houseSubtitle">Расставляй мебель как в Sims (без лимита!), меняй обои и смотри камеру</p>
+      </div>
+
+      <section class="section house-editor-box">
+        <canvas id="houseEditorCanvas" class="house-editor-canvas" width="320" height="208"></canvas>
+        <div class="house-drag-hint" data-i18n="houseDragHint">Перетаскивай мебель мышкой прямо по комнате!</div>
+      </section>
+
+      <section class="controls" style="margin-bottom:6px;">
+        <label class="toggle-row">
+          <span data-i18n="houseToggleOnPage">Показывать домик на страницах</span>
+          <input type="checkbox" id="houseEnabledToggle" checked />
+          <span class="toggle-slider"></span>
+        </label>
+        <label class="toggle-row toggle-row-silent">
+          <span data-i18n="houseToggleCam">📹 Камера домика (свободное окно)</span>
+          <input type="checkbox" id="houseCamToggle" />
+          <span class="toggle-slider"></span>
+        </label>
+        <button id="callCatHomeBtn" class="mini-btn" style="width:100%;padding:7px;font-weight:800;" type="button" data-i18n="houseCallIn">🏡 Позвать кота домой</button>
+      </section>
+
+      <section class="section shop-box">
+        <div class="section-label" data-i18n="houseWallpaperLabel">🎨 Обои и интерьер</div>
+        <div id="houseWallpaperGrid" class="pill-buttons"></div>
+      </section>
+
+      <section class="section shop-box">
+        <div class="section-label" data-i18n="houseFurnitureLabel">🛋️ Мебель в домике (без лимита!)</div>
+        <div id="houseFurnitureGrid" class="shop-grid shop-grid-3"></div>
+      </section>
+    </main>
+
+    <footer class="card-footer">
+      <span class="version-foot">TabCat v1.2.0.5</span>
+      <button id="secretVaultBtn" class="secret-vault-btn" type="button" title="Secret Vault">🔒</button>
+    </footer>
   </div>
 
   <script src="i18n.js"></script>
