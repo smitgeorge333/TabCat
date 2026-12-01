@@ -275,10 +275,13 @@
     held:  [[12, 10], [12, 10]],
     idle:  [[14, 10], [14, 10]],
     walk:  [[14, 10], [14, 9], [14, 10], [14, 9]],
+    run:   [[15, 11], [15, 10], [15, 11], [15, 10]],
     yawn:  [[14, 15], [14, 15]],
     sleep: [[14, 16], [14, 17]],
     box:   [[12, 10], [12, 10]],
-    music: [[11, 11], [11, 12]]
+    music: [[11, 11], [11, 12]],
+    groom: [[11, 11], [11, 11], [11, 12], [11, 11]],
+    stretch: [[15, 13], [16, 14], [15, 15]]
   };
 
   // Hat catalog & colors
@@ -347,8 +350,11 @@
     music: { shape: SWEATER_UPRIGHT, pos: [[7, 13], [7, 14]] },
     idle:  { shape: SWEATER_SIDE,    pos: [[5, 11], [5, 11]] },
     walk:  { shape: SWEATER_SIDE,    pos: [[5, 11], [5, 10], [5, 11], [5, 10]] },
+    run:   { shape: SWEATER_SIDE,    pos: [[5, 12], [5, 11], [5, 12], [5, 11]] },
     yawn:  { shape: SWEATER_SIDE,    pos: [[3, 13], [3, 13]] },
-    sleep: { shape: SWEATER_SIDE,    pos: [[3, 13], [3, 14]] }
+    sleep: { shape: SWEATER_SIDE,    pos: [[3, 13], [3, 14]] },
+    groom: { shape: SWEATER_UPRIGHT, pos: [[7, 13], [7, 13], [7, 13], [7, 13]] },
+    stretch: { shape: SWEATER_SIDE,  pos: [[5, 12], [5, 13], [4, 13]] }
   };
 
   const HAT_COLORS = {
@@ -437,7 +443,8 @@
   // Approximate head top-center (x, y) in 24x20 grid for each pose & frame (facing RIGHT)
   const HEAD_ANCHORS = {
     idle:  [[15, 4], [15, 4]],
-    walk:  [[15, 4], [15, 4], [15, 4], [15, 4]],
+    walk:  [[15, 4], [15, 3], [15, 4], [15, 3]],
+    run:   [[16, 5], [16, 4], [16, 5], [16, 4]],
     sit:   [[11, 5], [11, 5]],
     happy: [[11, 4], [11, 5]],
     pet:   [[11, 5], [11, 6]],
@@ -447,7 +454,9 @@
     yawn:  [[15, 10], [15, 10]],
     sleep: [[15, 11], [15, 12]],
     box:   [[12, 4], [12, 5]],
-    music: [[11, 5], [11, 6]]
+    music: [[11, 5], [11, 6]],
+    groom: [[11, 5], [11, 5], [11, 6], [11, 5]],
+    stretch: [[16, 8], [16, 9], [15, 10]]
   };
 
   // All frames are 24 chars wide x 20 rows tall, facing RIGHT by default.
@@ -500,9 +509,9 @@
       ]
     ],
 
-    // Smooth 4-frame walk cycle with natural alternating paws, subtle bounce & swaying tail
+    // Lively 4-frame quadruped walk cycle (all 4 paws alternating with shaded far-side legs + gentle bob & tail wave)
     walk: [
-      // Frame 0: Stride A (front paw forward, back paw trailing)
+      // Frame 0: Stride A — near-front forward, far-front back; near-back trailing, far-back forward
       [
         '........................',
         '........................',
@@ -520,58 +529,12 @@
         '....OBBSBSBBBBBBCCBO....',
         '....OBBBBBBBBBBBCCBO....',
         '.....OBBBBBBBBBBBBO.....',
-        '....OBBO..OOOO...OBBO...',
-        '...OBBO...........OBBO..',
-        '...OCCO...........OCCO..',
-        '....OO.............OO...'
+        '....OBBOSO.OO.OSOBBO....',
+        '...OBBO.OSO..OSO.OBBO...',
+        '...OCCO..OO..OO..OCCO...',
+        '....OO............OO....'
       ],
-      // Frame 1: Passing A (1px cute bounce up, paws gathering under body)
-      [
-        '........................',
-        '.............O....O.....',
-        '............OBO..OBO....',
-        '...........OBBOOOOBBO...',
-        '...OO.....OBBSBSBSBBBO..',
-        '..OBSO....OBBBBBBBBBBO..',
-        '..OSBO....OBBCCBBBCCBO..',
-        '...OBO....OBCECCBCECCO..',
-        '...OSBO...OBBCCCPCCBO...',
-        '...OBO..OOOBBBCCCCBO....',
-        '...OBBOOBBSBSBBBBBO.....',
-        '....OBBBBBBBBBBBBBBO....',
-        '....OBBSBSBBBBBBCCBO....',
-        '....OBBBBBBBBBBBCCBO....',
-        '.....OBBBBBBBBBBBBO.....',
-        '......OBBO.OO.OBBO......',
-        '......OBBO....OBBO......',
-        '......OCCO....OCCO......',
-        '.......OO......OO.......',
-        '........................'
-      ],
-      // Frame 2: Stride B (inner legs stepping opposite)
-      [
-        '........................',
-        '........................',
-        '.............O....O.....',
-        '............OBO..OBO....',
-        '...........OBBOOOOBBO...',
-        '....OO....OBBSBSBSBBBO..',
-        '...OBSO...OBBBBBBBBBBO..',
-        '...OSBO...OBBCCBBBCCBO..',
-        '...OBO....OBCECCBCECCO..',
-        '...OSBO...OBBCCCPCCBO...',
-        '...OBO..OOOBBBCCCCBO....',
-        '...OBBOOBBSBSBBBBBO.....',
-        '....OBBBBBBBBBBBBBBO....',
-        '....OBBSBSBBBBBBCCBO....',
-        '....OBBBBBBBBBBBCCBO....',
-        '.....OBBBBBBBBBBBBO.....',
-        '.....OBBO..OO..OBBO.....',
-        '......OBBO....OBBO......',
-        '......OCCO....OCCO......',
-        '.......OO......OO.......'
-      ],
-      // Frame 3: Passing B (1px bounce up, tail swaying back)
+      // Frame 1: Passing A — soft 1px natural lift, paws crossing smoothly beneath torso, tail centered
       [
         '........................',
         '.............O....O.....',
@@ -589,9 +552,151 @@
         '....OBBBBBBBBBBBCCBO....',
         '.....OBBBBBBBBBBBBO.....',
         '.....OBBO.OOOO.OBBO.....',
+        '.....OBBOSO..OSOBBO.....',
+        '.....OCCOO....OOCCO.....',
+        '......OO........OO......',
+        '........................'
+      ],
+      // Frame 2: Stride B — opposite scissor: near-front back, far-front forward; near-back forward, far-back back
+      [
+        '........................',
+        '........................',
+        '.............O....O.....',
+        '............OBO..OBO....',
+        '...........OBBOOOOBBO...',
+        '....OO....OBBSBSBSBBBO..',
+        '...OBSO...OBBBBBBBBBBO..',
+        '...OSBO...OBBCCBBBCCBO..',
+        '...OBO....OBCECCBCECCO..',
+        '...OSBO...OBBCCCPCCBO...',
+        '...OBO..OOOBBBCCCCBO....',
+        '...OBBOOBBSBSBBBBBO.....',
+        '....OBBBBBBBBBBBBBBO....',
+        '....OBBSBSBBBBBBCCBO....',
+        '....OBBBBBBBBBBBCCBO....',
+        '.....OBBBBBBBBBBBBO.....',
+        '....OSOBBO.OO.OBBOSO....',
+        '...OSO.OBBO..OBBO.OSO...',
+        '...OO..OCCO..OCCO..OO...',
+        '........OO....OO........'
+      ],
+      // Frame 3: Passing B — soft 1px lift, legs swinging back to neutral, tail swaying back
+      [
+        '........................',
+        '.............O....O.....',
+        '............OBO..OBO....',
+        '...........OBBOOOOBBO...',
+        '...OO.....OBBSBSBSBBBO..',
+        '..OBSO....OBBBBBBBBBBO..',
+        '..OSBO....OBBCCBBBCCBO..',
+        '...OBO....OBCECCBCECCO..',
+        '...OSBO...OBBCCCPCCBO...',
+        '...OBO..OOOBBBCCCCBO....',
+        '...OBBOOBBSBSBBBBBO.....',
+        '....OBBBBBBBBBBBBBBO....',
+        '....OBBSBSBBBBBBCCBO....',
+        '....OBBBBBBBBBBBCCBO....',
+        '.....OBBBBBBBBBBBBO.....',
+        '.....OBBO.OOOO.OBBO.....',
+        '.....OBBO......OBBO.....',
+        '.....OCCO......OCCO.....',
+        '......OO........OO......',
+        '........................'
+      ]
+    ],
+
+    // Dynamic 4-frame feline run / bounding gallop (sleek forward lean + streaming tail)
+    run: [
+      // Frame 0: Full stretch bound (front reaching far, hind pushing back)
+      [
+        '........................',
+        '........................',
+        '........................',
+        '..............O....O....',
+        '.............OBO..OBO...',
+        '............OBBOOOOBBO..',
+        '...........OBBSBSBSBBBO.',
+        '...........OBBBBBBBBBBO.',
+        '...........OBBCCBBBCCBO.',
+        '.OOOO......OBCECCBCECCO.',
+        'OBSSBO.....OBBCCCPCCBO..',
+        '.OOOOBBOOOOBBBCCCCBO....',
+        '....OBBSBSBBBBBBBBO.....',
+        '....OBBBBBBBBBBBBBBO....',
+        '....OBBSBSBBBBBBCCBO....',
+        '....OBBBBBBBBBBBCCBO....',
+        '...OBBO..OOOOOO..OBBO...',
+        '..OBBO............OBBO..',
+        '..OCCO............OCCO..',
+        '...OO..............OO...'
+      ],
+      // Frame 1: Airborne lift (paws sweeping inward, body 1px up)
+      [
+        '........................',
+        '........................',
+        '..............O....O....',
+        '.............OBO..OBO...',
+        '............OBBOOOOBBO..',
+        '...........OBBSBSBSBBBO.',
+        '...........OBBBBBBBBBBO.',
+        '...........OBBCCBBBCCBO.',
+        '.OOOO......OBCECCBCECCO.',
+        'OBSSBO.....OBBCCCPCCBO..',
+        '.OOOOBBOOOOBBBCCCCBO....',
+        '....OBBSBSBBBBBBBBO.....',
+        '....OBBBBBBBBBBBBBBO....',
+        '....OBBSBSBBBBBBCCBO....',
+        '....OBBBBBBBBBBBCCBO....',
+        '.....OBBO.OOOO.OBBO.....',
         '....OBBO........OBBO....',
         '....OCCO........OCCO....',
         '.....OO..........OO.....',
+        '........................'
+      ],
+      // Frame 2: Gathered coil (paws tucked tight under belly)
+      [
+        '........................',
+        '........................',
+        '........................',
+        '..............O....O....',
+        '.............OBO..OBO...',
+        '............OBBOOOOBBO..',
+        '...........OBBSBSBSBBBO.',
+        '...........OBBBBBBBBBBO.',
+        '..OOO......OBBCCBBBCCBO.',
+        '.OBSBO.....OBCECCBCECCO.',
+        '..OOOBBO...OBBCCCPCCBO..',
+        '....OBBBOOOBBBCCCCBO....',
+        '....OBBSBSBBBBBBBBO.....',
+        '....OBBBBBBBBBBBBBBO....',
+        '....OBBSBSBBBBBBCCBO....',
+        '.....OBBBBBBBBBBBBO.....',
+        '.......OBBO..OBBO.......',
+        '.......OCCO..OCCO.......',
+        '........OO....OO........',
+        '........................'
+      ],
+      // Frame 3: Launch stride (hind paws pushing off, front paws reaching out)
+      [
+        '........................',
+        '........................',
+        '..............O....O....',
+        '.............OBO..OBO...',
+        '............OBBOOOOBBO..',
+        '...........OBBSBSBSBBBO.',
+        '...........OBBBBBBBBBBO.',
+        '...........OBBCCBBBCCBO.',
+        '...........OBCECCBCECCO.',
+        '.OOOO......OBBCCCPCCBO..',
+        'OBSSBO..OOOBBBCCCCBO....',
+        '.OOOOBBOOBBSBSBBBBBO....',
+        '....OBBBBBBBBBBBBBBO....',
+        '....OBBSBSBBBBBBCCBO....',
+        '....OBBBBBBBBBBBCCBO....',
+        '....OBBO..OOOO..OBBO....',
+        '...OBBO..........OBBO...',
+        '...OCCO..........OCCO...',
+        '....OO............OO....',
         '........................'
       ]
     ],
@@ -1074,6 +1179,168 @@
         '......OCCOOCCOOCCOO.....',
         '.......OOOOOOOOOOO......'
       ]
+    ],
+
+    // Grooming / paw-washing idle animation (4 frames: raise paw, lick, wipe cheek, settle)
+    groom: [
+      [
+        '........................',
+        '........................',
+        '........................',
+        '........O....O..........',
+        '.......OBO..OBO.........',
+        '......OBBOOOOBBO........',
+        '.....OBBSBSBSBBBO.......',
+        '.....OBBBBBBBBBBO.......',
+        '.....OBBCCBBBCCBO.......',
+        '.....OBCOCCBCOCOO.......',
+        '.....OBBCCCPCCBO........',
+        '......OBBCCCCBO....OO...',
+        '.......OOBBBBOO...OBSO..',
+        '......OBBSBBSBBO..OSBO..',
+        '....OOOBBBBBBBBO...OBO..',
+        '...OCCOBBCCCCBBO..OBSO..',
+        '....OOOBBCCCCBBO.OBBO...',
+        '......OBOCCOBCCOOBBO....',
+        '......OCCOOCCOOCCOO.....',
+        '.......OOOOOOOOOOO......'
+      ],
+      [
+        '........................',
+        '........................',
+        '........................',
+        '........O....O..........',
+        '.......OBO..OBO.........',
+        '......OBBOOOOBBO........',
+        '.....OBBSBSBSBBBO.......',
+        '.....OBBBBBBBBBBO.......',
+        '.....OBBCCBBBCCBO.......',
+        '.....OBCOCCBCOCOO.......',
+        '....OOOBBCCPPCCBO.......',
+        '...OCCOBBCCCCBO....OO...',
+        '....OO.OOBBBBOO...OBSO..',
+        '......OBBSBBSBBO..OSBO..',
+        '......OBBBBBBBBO...OBO..',
+        '......OBBCCCCBBO..OBSO..',
+        '......OBBCCCCBBO.OBBO...',
+        '......OBOCCOBCCOOBBO....',
+        '......OCCOOCCOOCCOO.....',
+        '.......OOOOOOOOOOO......'
+      ],
+      [
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........O....O..........',
+        '.......OBO..OBO.........',
+        '......OBBOOOOBBO........',
+        '.....OBBSBSBSBBBO.......',
+        '....OOOBBBBBBBBBBO......',
+        '...OCCOBBCCBBBCCBO......',
+        '....OOOBCOCCBCOCOO......',
+        '.....OBPCCCPCCPBO...OO..',
+        '......OBBCCCCBO....OBSO.',
+        '.......OOBBBBOO....OSBO.',
+        '......OBBSBBSBBO...OBO..',
+        '......OBBBBBBBBO..OBSO..',
+        '......OBBCCCCBBO.OBBO...',
+        '......OBOCCOBCCOOBBO....',
+        '......OCCOOCCOOCCOO.....',
+        '.......OOOOOOOOOOO......'
+      ],
+      [
+        '........................',
+        '........................',
+        '........................',
+        '........O....O..........',
+        '.......OBO..OBO.........',
+        '......OBBOOOOBBO........',
+        '.....OBBSBSBSBBBO.......',
+        '.....OBBBBBBBBBBO.......',
+        '.....OBBCCBBBCCBO.......',
+        '.....OBCOCCBCOCOO.......',
+        '.....OBBCCCPCCBO........',
+        '......OBBCCCCBO....OO...',
+        '.......OOBBBBOO...OBSO..',
+        '......OBBSBBSBBO..OSBO..',
+        '....OOOBBBBBBBBO...OBO..',
+        '...OCCOBBCCCCBBO..OBSO..',
+        '....OOOBBCCCCBBO.OBBO...',
+        '......OBOCCOBCCOOBBO....',
+        '......OCCOOCCOOCCOO.....',
+        '.......OOOOOOOOOOO......'
+      ]
+    ],
+
+    // Big cozy stretch before sleeping or resting (3 frames: arch & extend -> deep stretch -> tuck)
+    stretch: [
+      [
+        '........................',
+        '........................',
+        '..OO....................',
+        '.OBSO...................',
+        '.OSBO...................',
+        '..OBO...................',
+        '...OBO..........O....O..',
+        '...OBBO........OBO..OBO.',
+        '....OBBO......OBBOOOOBBO',
+        '....OBBSOOOO.OBBSBSBSBBO',
+        '....OBBBBBBBOBBBBBBBBBBO',
+        '.....OBBSBSBBBBCCBBBCCBO',
+        '.....OBBBBBBBBBCOCCBCOCO',
+        '.....OBBBOOBBBBCCCPCCBO.',
+        '.....OBBO..OOBBBCCCCBO..',
+        '.....OBBO....OBBBBBBO...',
+        '....OBBO......OOBBBO....',
+        '....OCCO........OBBOO...',
+        '.....OO..........OCCOO..',
+        '..................OOO...'
+      ],
+      [
+        '........................',
+        '...OO...................',
+        '..OBSO..................',
+        '..OSBO..................',
+        '...OBO..................',
+        '...OBO..................',
+        '....OBO.................',
+        '....OBBO........O....O..',
+        '.....OBBO......OBO..OBO.',
+        '....OBBSOOOO..OBBOOOOBBO',
+        '....OBBBBBBB.OBBSBSBSBBO',
+        '.....OBBSBSBOBBBBBBBBBBO',
+        '.....OBBBBBBBBBCCBBBCCBO',
+        '.....OBBBOOBBBBCOCCBCOCO',
+        '.....OBBO..OOBBCCCPCCBO.',
+        '....OBBO.....OBBBCCCBO..',
+        '...OBBO.......OOBBBBO...',
+        '...OCCO.........OBBBOO..',
+        '....OO...........OOCCOO.',
+        '....................OOO.'
+      ],
+      [
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '.............O....O.....',
+        '............OBO..OBO....',
+        '...........OBBOOOOBBO...',
+        '....OOOOOOOBBSBSBSBBBO..',
+        '...OBBSBSBBBBBBBBBBBBO..',
+        '..OBBBBBBBBBBBCCBBBCCBO.',
+        '..OBBSBSBBBBBBCOCCBCOCOO',
+        '..OBBBBBBBBBBBCCCPCCCO..',
+        '..OBBOOOOBBBBBCCCCCCO...',
+        '..OBBSBSOBBBBBCCCCCO....',
+        '...OOOOOOOOOOOCCOOCCO...',
+        '..............OOOOOO....'
+      ]
     ]
   };
 
@@ -1082,12 +1349,18 @@
     K: '#9e6225'  // cardboard tape / shade
   };
 
-  function renderFrame(canvas, stateName, frameIdx, colorKey, facingLeft, hatId, sweaterId, accessoryId) {
+  function renderFrame(canvas, stateName, frameIdx, colorKey, facingLeft, hatId, sweaterId, accessoryId, animMeta) {
     const ctx = canvas.getContext('2d');
     const palette = PALETTES[colorKey] || PALETTES.ginger;
     const anim = FRAMES[stateName] || FRAMES.sit;
     const idx = frameIdx % anim.length;
     const grid = anim[idx];
+    const meta = animMeta || null;
+    const forceBlink = Boolean(meta && meta.blink);
+    const earAlert = Boolean(meta && meta.earPerk);
+
+    const headAnchors = HEAD_ANCHORS[stateName] || HEAD_ANCHORS.sit;
+    const [, headTopY] = headAnchors[idx % headAnchors.length];
 
     const w = canvas.width;
     const h = canvas.height;
@@ -1123,9 +1396,16 @@
       const row = grid[y];
       if (!row) continue;
       for (let x = 0; x < GRID_W; x++) {
-        const ch = row[x];
+        let ch = row[x];
+        if (!ch || ch === '.') continue;
+        if (forceBlink && ch === 'E') ch = 'O';
+        // Subtle inner-ear blush/alert glint when cursor approaches (zero pixel detachment!)
+        if (earAlert && ch === 'B' && y === headTopY - 1 && stateName !== 'sleep' && stateName !== 'box' && stateName !== 'held') {
+          ch = 'P';
+        }
         const fill = palette[ch] || BOX_COLORS[ch];
-        if (!ch || ch === '.' || !fill) continue;
+        if (!fill) continue;
+
         const gx = facingLeft ? (GRID_W - 1 - x) : x;
         ctx.fillStyle = fill;
         ctx.fillRect(

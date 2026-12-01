@@ -124,6 +124,7 @@ const DEFAULT_STATE = {
   catName: '',
   catColor: 'ginger',
   visible: true,
+  silentMode: false,
   hiddenDomains: [],
   allowFreeDrag: false,
   allowFreeRoam: false,

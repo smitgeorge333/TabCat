@@ -5,7 +5,7 @@
   if (window.top !== window.self) return;
   if (!globalThis.TabCatSprites) return;
 
-  const CONTENT_VERSION = '1.0.0b';
+  const CONTENT_VERSION = '1.1.2';
   const existingHost = document.getElementById('tabcat-shadow-host');
   if (existingHost) {
     if (existingHost.dataset.version === CONTENT_VERSION) return;
@@ -56,8 +56,18 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       display: block;
+      transform-origin: 50% 100%;
+      will-change: transform;
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tabcat-canvas.held-origin,
+    .tabcat-kitten canvas.held-origin {
       transform-origin: 50% 10%;
-      transition: transform 0.08s linear, opacity 0.25s ease, filter 0.25s ease;
+    }
+
+    .tabcat-actor.silent-mode .tabcat-bubble {
+      display: none !important;
     }
 
     .tabcat-canvas.ghost-glow {
@@ -122,8 +132,9 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       display: block;
-      transform-origin: 50% 10%;
-      transition: transform 0.08s linear;
+      transform-origin: 50% 100%;
+      will-change: transform;
+      transition: opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .tabcat-scratch {
@@ -160,7 +171,7 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .tabcat-bubble::after {
@@ -612,6 +623,7 @@
     equippedSweater: 'none',
     equippedAccessory: 'none',
     visible: true,
+    silentMode: false,
     hiddenDomains: [],
     allowFreeDrag: false,
     allowFreeRoam: false,
@@ -640,14 +652,30 @@
 
     x: Math.max(24, Math.min(initialWidth - 160, Math.floor(initialWidth * 0.72))),
     y: getFloorY(),
+    vx: 0,
+    vy: 0,
     targetX: null,
     targetY: null,
     facingLeft: false,
     mode: 'sit',
+    prevMode: 'sit',
     modeUntil: Date.now() + 3000,
+    pendingSleepAfterStretch: false,
     frameIdx: 0,
+    walkPhase: 0,
     lastFrameTime: 0,
     lastTickTime: performance.now(),
+
+    squashX: 1,
+    squashY: 1,
+    squashVx: 0,
+    squashVy: 0,
+    nextBlinkTs: performance.now() + 2600 + Math.random() * 2500,
+    blinkUntilTs: 0,
+    nextTailTwitchTs: performance.now() + 3200 + Math.random() * 3000,
+    tailTwitchUntil: 0,
+    tailDir: 1,
+    earPerk: 0,
 
     isDragging: false,
     dragMoved: false,
@@ -663,10 +691,13 @@
   const kitten = {
     x: state.x - 55,
     y: getFloorY() + (catHeight - kittenHeight),
+    vx: 0,
+    vy: 0,
     facingLeft: false,
     mode: 'sit',
     isWalking: false,
     frameIdx: 0,
+    walkPhase: 0,
     lastFrameTime: 0,
     isDragging: false,
     dragMoved: false,
@@ -738,6 +769,101 @@
   };
 
   let bubbleTimer = null;
+  const activeEffectTimers = new Set();
+
+  function scheduleEffectTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      activeEffectTimers.delete(id);
+      fn();
+    }, delayMs);
+    activeEffectTimers.add(id);
+    return id;
+  }
+
+  function clearAllSilentBlockedEffects() {
+    if (bubbleTimer) {
+      clearTimeout(bubbleTimer);
+      bubbleTimer = null;
+    }
+    bubble.classList.remove('show');
+    bubble.textContent = '';
+
+    activeEffectTimers.forEach((id) => clearTimeout(id));
+    activeEffectTimers.clear();
+
+    const particles = actor.querySelectorAll(
+      '.tabcat-heart, .tabcat-sparkle, .tabcat-fish-drop, .tabcat-zzz, .tabcat-note, .tabcat-sweat, .tabcat-wind'
+    );
+    particles.forEach((el) => el.remove());
+  }
+
+  function setSilentMode(enabled) {
+    state.silentMode = Boolean(enabled);
+    actor.classList.toggle('silent-mode', state.silentMode);
+    if (state.silentMode) {
+      clearAllSilentBlockedEffects();
+    }
+  }
+
+  // Spring-damped Squash & Stretch helpers
+  function applySquashImpulse(targetSx, targetSy) {
+    state.squashX = targetSx;
+    state.squashY = targetSy;
+    state.squashVx = 0;
+    state.squashVy = 0;
+  }
+
+  function updateSquashSpring(dt) {
+    const stiffness = 195;
+    const damping = 14.5;
+    const ax = (1 - state.squashX) * stiffness - state.squashVx * damping;
+    const ay = (1 - state.squashY) * stiffness - state.squashVy * damping;
+    state.squashVx += ax * dt;
+    state.squashVy += ay * dt;
+    state.squashX = Math.max(0.75, Math.min(1.28, state.squashX + state.squashVx * dt));
+    state.squashY = Math.max(0.75, Math.min(1.28, state.squashY + state.squashVy * dt));
+  }
+
+  // Smooth ease-in / ease-out velocity steering (eliminates abrupt linear starts/stops)
+  function steerEntityToward(entity, targetX, targetY, maxSpeed, dt, brakeRadius = 48) {
+    const dx = targetX - entity.x;
+    const dy = targetY - entity.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.001) {
+      entity.vx *= Math.pow(0.001, dt);
+      entity.vy *= Math.pow(0.001, dt);
+      return 0;
+    }
+
+    // Cubic ease-out braking curve near destination
+    const t = Math.min(1, dist / Math.max(12, brakeRadius));
+    const ease = 1 - Math.pow(1 - t, 3);
+    const desiredSpeed = Math.max(18, maxSpeed * ease);
+    const desiredVx = (dx / dist) * desiredSpeed;
+    const desiredVy = (dy / dist) * desiredSpeed;
+
+    // Smooth exponential approach (ease-in acceleration & fluid turns)
+    const accelRate = maxSpeed > 140 ? 13 : 9;
+    const blend = 1 - Math.exp(-accelRate * dt);
+    entity.vx += (desiredVx - entity.vx) * blend;
+    entity.vy += (desiredVy - entity.vy) * blend;
+
+    const stepX = entity.vx * dt;
+    const stepY = entity.vy * dt;
+    const stepDist = Math.hypot(stepX, stepY);
+
+    if (stepDist >= dist) {
+      entity.x = targetX;
+      entity.y = targetY;
+      entity.vx = 0;
+      entity.vy = 0;
+      return dist;
+    }
+
+    entity.x += stepX;
+    entity.y += stepY;
+    return stepDist;
+  }
 
   function isCatnipActive() {
     return state.catnipUntilTs > Date.now();
@@ -976,7 +1102,8 @@
     kitten.dragMoved = false;
     kitten.angryNotified = false;
     kitten.dragTiltDeg = 0;
-    kittenCanvas.style.transform = 'rotate(0deg)';
+    kittenCanvas.classList.remove('held-origin');
+    kittenCanvas.style.transform = 'none';
     kittenEl.classList.remove('dragging');
     if (pointerId !== undefined) {
       try { kittenEl.releasePointerCapture(pointerId); } catch (_) {}
@@ -1027,6 +1154,10 @@
   kittenEl.addEventListener('pointercancel', (e) => releaseKittenDrag(e.pointerId));
 
   function showBubble(text, durationMs = 3000) {
+    if (state.silentMode || !text) {
+      bubble.classList.remove('show');
+      return;
+    }
     bubble.textContent = text;
     const vw = window.innerWidth || 1000;
     const nearTop = state.y < 68;
@@ -1047,74 +1178,85 @@
 
     bubble.classList.add('show');
     clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), durationMs);
+    bubbleTimer = setTimeout(() => {
+      bubbleTimer = null;
+      bubble.classList.remove('show');
+    }, durationMs);
   }
 
   function spawnHearts(count = 2) {
+    if (state.silentMode) return;
     for (let i = 0; i < count; i++) {
-      setTimeout(() => {
+      scheduleEffectTimer(() => {
+        if (state.silentMode) return;
         const heart = document.createElement('span');
         heart.className = 'tabcat-heart';
         heart.textContent = '♥';
         const dx = Math.round((Math.random() - 0.5) * 34);
         heart.style.setProperty('--dx', `${dx}px`);
         actor.appendChild(heart);
-        setTimeout(() => heart.remove(), 1150);
+        scheduleEffectTimer(() => heart.remove(), 1150);
       }, i * 160);
     }
   }
 
   function spawnSparkle() {
+    if (state.silentMode) return;
     const sp = document.createElement('span');
     sp.className = 'tabcat-sparkle';
     sp.textContent = Math.random() < 0.5 ? '✨' : '♥';
     const dx = Math.round((Math.random() - 0.5) * 44);
     sp.style.setProperty('--dx', `${dx}px`);
     actor.appendChild(sp);
-    setTimeout(() => sp.remove(), 950);
+    scheduleEffectTimer(() => sp.remove(), 950);
   }
 
   function spawnFishDrop(emoji = '🐟') {
+    if (state.silentMode) return;
     const fish = document.createElement('span');
     fish.className = 'tabcat-fish-drop';
     fish.textContent = emoji;
     actor.appendChild(fish);
-    setTimeout(() => fish.remove(), 700);
+    scheduleEffectTimer(() => fish.remove(), 700);
   }
 
   function spawnZzz() {
+    if (state.silentMode) return;
     const z = document.createElement('span');
     z.className = 'tabcat-zzz';
     z.textContent = Math.random() < 0.5 ? 'Z' : 'z';
     z.style.left = state.facingLeft ? '28%' : '62%';
     actor.appendChild(z);
-    setTimeout(() => z.remove(), 2150);
+    scheduleEffectTimer(() => z.remove(), 2150);
   }
 
   function spawnMusicNote() {
+    if (state.silentMode) return;
     const n = document.createElement('span');
     n.className = 'tabcat-note';
     n.textContent = Math.random() < 0.5 ? '♪' : '♫';
     const dx = Math.round((Math.random() - 0.5) * 44);
     n.style.setProperty('--dx', `${dx}px`);
     actor.appendChild(n);
-    setTimeout(() => n.remove(), 1250);
+    scheduleEffectTimer(() => n.remove(), 1250);
   }
 
   function spawnSweatDrop() {
+    if (state.silentMode) return;
     const s = document.createElement('span');
     s.className = 'tabcat-sweat';
     s.textContent = '💦';
     actor.appendChild(s);
-    setTimeout(() => s.remove(), 1050);
+    scheduleEffectTimer(() => s.remove(), 1050);
   }
 
   function spawnWindGust() {
+    if (state.silentMode) return;
     const w = document.createElement('span');
     w.className = 'tabcat-wind';
     w.textContent = '💨';
     actor.appendChild(w);
-    setTimeout(() => w.remove(), 750);
+    scheduleEffectTimer(() => w.remove(), 750);
   }
 
   // Fast scroll wind reaction!
@@ -1144,11 +1286,15 @@
   function triggerHappy(phrase) {
     toyBox.catInside = false;
     toyBed.catSleepingInBed = false;
+    state.pendingSleepAfterStretch = false;
     state.mode = 'happy';
     state.modeUntil = Date.now() + 2400;
     state.targetX = null;
     state.targetY = null;
+    state.vx = 0;
+    state.vy = 0;
     state.frameIdx = 0;
+    applySquashImpulse(0.86, 1.18);
     spawnHearts(3);
     if (phrase) showBubble(phrase, 3000);
     updateToysUI();
@@ -1157,13 +1303,17 @@
   function triggerFeed(phrase, emoji = '🐟') {
     toyBox.catInside = false;
     toyBed.catSleepingInBed = false;
+    state.pendingSleepAfterStretch = false;
     state.mode = 'eat';
     state.modeUntil = Date.now() + 3000;
     state.targetX = null;
     state.targetY = null;
+    state.vx = 0;
+    state.vy = 0;
     state.frameIdx = 0;
+    applySquashImpulse(1.1, 0.9);
     spawnFishDrop(emoji);
-    setTimeout(() => spawnHearts(3), 450);
+    scheduleEffectTimer(() => spawnHearts(3), 450);
     if (phrase) showBubble(phrase, 3400);
     updateToysUI();
   }
@@ -1180,15 +1330,20 @@
       return;
     }
     if (state.sleepStage === 'sleep') {
+      applySquashImpulse(1.06, 0.94);
       showBubble(pickTr('phrasesSleepPoke'), 3000);
       spawnHearts(1);
       return;
     }
+    state.pendingSleepAfterStretch = false;
     state.mode = 'pet';
     state.modeUntil = Date.now() + 2400;
     state.targetX = null;
     state.targetY = null;
+    state.vx = 0;
+    state.vy = 0;
     state.frameIdx = 0;
+    applySquashImpulse(1.1, 0.91);
     spawnHearts(2);
     if (phrase) showBubble(phrase, 2800);
     if (notifyBackground) {
@@ -1219,10 +1374,15 @@
 
     if (nextStage === 'sleep') {
       if (prevStage !== 'sleep') {
-        state.mode = 'sleep';
+        state.mode = 'stretch';
+        state.pendingSleepAfterStretch = true;
         state.targetX = null;
         state.targetY = null;
-        state.modeUntil = Date.now() + 60000;
+        state.vx = 0;
+        state.vy = 0;
+        state.frameIdx = 0;
+        state.modeUntil = Date.now() + 1550;
+        applySquashImpulse(1.12, 0.88);
         if (document.visibilityState === 'visible') {
           showBubble(tr('phrasesSleepStart'), 3200);
         }
@@ -1302,6 +1462,17 @@
       }
     }
 
+    if (state.pendingSleepAfterStretch) {
+      state.pendingSleepAfterStretch = false;
+      state.mode = 'sleep';
+      state.frameIdx = 0;
+      state.targetX = null;
+      state.targetY = null;
+      state.modeUntil = now + (toyBed.catSleepingInBed ? 12000 : 60000);
+      applySquashImpulse(1.1, 0.9);
+      return;
+    }
+
     if (state.sleepStage === 'sleep') {
       state.mode = 'sleep';
       state.modeUntil = now + 10000;
@@ -1324,7 +1495,7 @@
     const floorY = getFloorY();
 
     // During Catnip Zoomies, keep zooming around!
-    const walkChance = isCatnipActive() ? 0.96 : 0.56;
+    const walkChance = isCatnipActive() ? 0.96 : 0.48;
     const roll = Math.random();
 
     if (roll < walkChance) {
@@ -1348,11 +1519,32 @@
       state.facingLeft = nextX < state.x;
       state.mode = 'walk';
       state.modeUntil = now + (isCatnipActive() ? 4500 : 10000);
-    } else if (roll < 0.84) {
+      // Slight energetic squash-and-stretch impulse on run start
+      if (isCatnipActive()) {
+        applySquashImpulse(1.16, 0.86);
+      } else {
+        applySquashImpulse(1.08, 0.93);
+      }
+    } else if (roll < 0.68) {
       state.mode = 'sit';
       state.targetX = null;
       state.targetY = null;
       state.modeUntil = now + 3800 + Math.random() * 4200;
+    } else if (roll < 0.84) {
+      // Idle paw-washing / face grooming!
+      state.mode = 'groom';
+      state.frameIdx = 0;
+      state.targetX = null;
+      state.targetY = null;
+      state.modeUntil = now + 3200 + Math.random() * 2200;
+    } else if (roll < 0.93) {
+      // Big cozy stretch!
+      state.mode = 'stretch';
+      state.frameIdx = 0;
+      state.targetX = null;
+      state.targetY = null;
+      state.modeUntil = now + 1700;
+      applySquashImpulse(1.12, 0.88);
     } else {
       state.mode = 'idle';
       state.targetX = null;
@@ -1449,7 +1641,9 @@
     if (!state.isDragging) return;
     state.isDragging = false;
     state.dragTiltDeg = 0;
-    canvas.style.transform = 'rotate(0deg)';
+    state.vx = 0;
+    state.vy = 0;
+    canvas.classList.remove('held-origin');
     actor.classList.remove('dragging');
     try {
       actor.releasePointerCapture(e.pointerId);
@@ -1457,9 +1651,13 @@
 
     if (!state.dragMoved) {
       triggerPet(pickTr('phrasesPet'), true);
-    } else if (state.sleepStage === 'awake') {
-      state.mode = state.pomodoroPhase === 'focus' ? 'focus' : 'sit';
-      state.modeUntil = Date.now() + 2500;
+    } else {
+      // Soft landing squash when released from drag
+      applySquashImpulse(1.16, 0.84);
+      if (state.sleepStage === 'awake') {
+        state.mode = state.pomodoroPhase === 'focus' ? 'focus' : 'sit';
+        state.modeUntil = Date.now() + 2500;
+      }
     }
   }
 
@@ -1518,6 +1716,7 @@
       'equippedAccessory',
       'catScale',
       'visible',
+      'silentMode',
       'hiddenDomains',
       'allowFreeDrag',
       'allowFreeRoam',
@@ -1544,6 +1743,14 @@
       if (data.equippedAccessory) state.equippedAccessory = data.equippedAccessory;
       if (data.catScale) applyCatScale(data.catScale);
       if (typeof data.visible === 'boolean') state.visible = data.visible;
+      setSilentMode(Boolean(data.silentMode));
+      if (chrome.storage.sync) {
+        chrome.storage.sync.get(['silentMode'], (syncData) => {
+          if (!chrome.runtime.lastError && syncData && typeof syncData.silentMode === 'boolean') {
+            setSilentMode(syncData.silentMode);
+          }
+        });
+      }
       state.hiddenDomains = Array.isArray(data.hiddenDomains) ? data.hiddenDomains : [];
       state.allowFreeDrag = Boolean(data.allowFreeDrag);
       state.allowFreeRoam = Boolean(data.allowFreeRoam);
@@ -1571,8 +1778,8 @@
       renderFrame(canvas, state.mode, state.frameIdx, state.color, state.facingLeft, state.equippedHat, state.equippedSweater, state.equippedAccessory);
 
       // Gentle morning / late-night greeting once per session
-      setTimeout(() => {
-        if (document.visibilityState !== 'visible' || !state.visible) return;
+      scheduleEffectTimer(() => {
+        if (document.visibilityState !== 'visible' || !state.visible || state.silentMode) return;
         const h = new Date().getHours();
         const name = state.catName.trim() || 'TabCat';
         try {
@@ -1589,7 +1796,16 @@
   );
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'sync') {
+      if (changes.silentMode) {
+        setSilentMode(Boolean(changes.silentMode.newValue));
+      }
+      return;
+    }
     if (areaName !== 'local') return;
+    if (changes.silentMode) {
+      setSilentMode(Boolean(changes.silentMode.newValue));
+    }
     if (changes.lang) {
       state.lang = changes.lang.newValue || 'en';
       applyLangTexts();
@@ -1734,6 +1950,7 @@
   const envTimer = setInterval(() => {
     if (document.getElementById('tabcat-shadow-host') !== host) {
       clearInterval(envTimer);
+      clearAllSilentBlockedEffects();
       return;
     }
     syncEnvironmentState();
@@ -1778,12 +1995,15 @@
     if (kitten.isDragging && kitten.dragMoved) {
       kitten.mode = 'held';
       kitten.isWalking = false;
+      kitten.vx = 0;
+      kitten.vy = 0;
       kitten.dragTiltDeg *= Math.pow(0.05, dt);
+      kittenCanvas.classList.add('held-origin');
       kittenCanvas.style.transform = `rotate(${kitten.dragTiltDeg.toFixed(1)}deg)`;
     } else {
+      kittenCanvas.classList.remove('held-origin');
       if (Math.abs(kitten.dragTiltDeg) > 0.2) {
         kitten.dragTiltDeg = 0;
-        kittenCanvas.style.transform = 'rotate(0deg)';
       }
 
       const followOffset = state.facingLeft ? (catWidth + 12) : -(kittenWidth + 12);
@@ -1795,30 +2015,46 @@
       const dist = Math.hypot(dx, dy);
 
       // Clean hysteresis prevents 60fps walk/sit & facingLeft oscillation!
-      if (kitten.isWalking ? dist > 8 : dist > 20) {
+      let kittenMoved = 0;
+      if (kitten.isWalking ? dist > 6 : dist > 20) {
         kitten.isWalking = true;
-        const speed = isCatnipActive() ? 200 : 92;
-        kitten.x += (dx / dist) * Math.min(dist, speed * dt);
-        kitten.y += (dy / dist) * Math.min(dist, speed * dt);
-        if (Math.abs(dx) > 8) {
+        const speed = isCatnipActive() ? 205 : 96;
+        kittenMoved = steerEntityToward(kitten, desiredX, desiredY, speed, dt, 38);
+        if (Math.abs(dx) > 6) {
           kitten.facingLeft = dx < 0;
         }
         kitten.mode = 'walk';
       } else {
         kitten.isWalking = false;
+        kitten.vx = 0;
+        kitten.vy = 0;
         kitten.facingLeft = state.facingLeft;
         kitten.mode = state.mode === 'sleep' ? 'sleep' : state.mode === 'happy' ? 'happy' : 'sit';
       }
+
+      // Distance-coupled kitten gait (zero ice-skating) + soft breathing
+      if (kitten.mode === 'walk') {
+        const kStride = Math.max(7, kittenWidth * 0.2);
+        kitten.walkPhase += kittenMoved / kStride;
+        kitten.frameIdx = Math.floor(kitten.walkPhase) % FRAMES.walk.length;
+        const kBob = Math.sin(kitten.walkPhase * Math.PI) * 0.03;
+        kittenCanvas.style.transform = `scale(${(1 - kBob * 0.5).toFixed(3)}, ${(1 + kBob).toFixed(3)})`;
+      } else {
+        const kBreath = Math.sin(now * 0.0028 + 1.2) * 0.02;
+        kittenCanvas.style.transform = `scale(${(1 - kBreath * 0.5).toFixed(3)}, ${(1 + kBreath).toFixed(3)})`;
+      }
     }
 
-    const interval = kitten.mode === 'walk' ? 145 : kitten.mode === 'held' ? 240 : 850;
-    if (now - kitten.lastFrameTime >= interval) {
-      kitten.lastFrameTime = now;
-      const anim = FRAMES[kitten.mode] || FRAMES.sit;
-      kitten.frameIdx = (kitten.frameIdx + 1) % anim.length;
+    if (kitten.mode !== 'walk') {
+      const interval = kitten.mode === 'held' ? 240 : 850;
+      if (now - kitten.lastFrameTime >= interval) {
+        kitten.lastFrameTime = now;
+        const anim = FRAMES[kitten.mode] || FRAMES.sit;
+        kitten.frameIdx = (kitten.frameIdx + 1) % anim.length;
+      }
     }
 
-    kittenEl.style.transform = `translate3d(${Math.round(kitten.x)}px, ${Math.round(kitten.y)}px, 0)`;
+    kittenEl.style.transform = `translate3d(${kitten.x.toFixed(1)}px, ${kitten.y.toFixed(1)}px, 0)`;
     renderFrame(kittenCanvas, kitten.mode, kitten.frameIdx, state.color, kitten.facingLeft, 'none', 'none', 'none');
   }
 
@@ -1831,6 +2067,10 @@
     if (isEffectivelyVisible()) {
       const wallNow = Date.now();
       const zoomies = isCatnipActive();
+      let movedDist = 0;
+
+      // Update harmonic squash & stretch spring
+      updateSquashSpring(dt);
 
       if (zoomies && now - state.lastCatnipSparkleTime > 260) {
         state.lastCatnipSparkleTime = now;
@@ -1868,29 +2108,37 @@
         bedEl.style.transform = `translate3d(${Math.round(toyBed.x)}px, ${Math.round(toyBed.y)}px, 0)`;
       }
 
-      if (wallNow < toyTramp.flipUntil) {
+      let flipRotateDeg = 0;
+      const inFlip = wallNow < toyTramp.flipUntil;
+      if (inFlip) {
         const fp = (wallNow - toyTramp.flipStart) / (toyTramp.flipUntil - toyTramp.flipStart);
+        // Smooth ease-in-out trampoline arc + stretch at takeoff
         const arc = Math.sin(fp * Math.PI);
         const jumpHeight = Math.min(260, (window.innerHeight || 700) * 0.35);
         state.y = Math.max(12, toyTramp.flipBaseY - arc * jumpHeight);
-        canvas.style.transform = `rotate(${Math.round(fp * 360)}deg)`;
+        const easedFp = fp < 0.5 ? 2 * fp * fp : 1 - Math.pow(-2 * fp + 2, 2) / 2;
+        flipRotateDeg = Math.round(easedFp * 360);
         state.mode = 'happy';
         renderTrampoline(trampCanvas, fp < 0.2 ? 1 : 0);
       } else if (toyTramp.flipUntil > 0 && wallNow >= toyTramp.flipUntil) {
         toyTramp.flipUntil = 0;
         state.y = toyTramp.flipBaseY;
-        canvas.style.transform = 'rotate(0deg)';
+        applySquashImpulse(1.22, 0.80); // Springy landing squash!
         renderTrampoline(trampCanvas, 0);
       }
 
       if (state.isDragging && state.dragMoved) {
         state.mode = 'held';
+        state.vx = 0;
+        state.vy = 0;
         state.dragTiltDeg *= Math.pow(0.05, dt);
-        canvas.style.transform = `rotate(${state.dragTiltDeg.toFixed(1)}deg)`;
+        canvas.classList.add('held-origin');
       } else {
+        canvas.classList.remove('held-origin');
         if (Math.abs(state.dragTiltDeg) > 0.2) {
+          state.dragTiltDeg *= Math.pow(0.002, dt);
+        } else {
           state.dragTiltDeg = 0;
-          canvas.style.transform = 'rotate(0deg)';
         }
 
         const catCenterX = state.x + catWidth / 2;
@@ -1908,13 +2156,15 @@
             // Caught up! Scratch the screen & rescue the kitten!
             spawnClawScratch(kitCenterX, kitCenterY);
             releaseKittenDrag();
+            state.vx = 0;
+            state.vy = 0;
             state.mode = 'happy';
             state.modeUntil = wallNow + 1800;
+            applySquashImpulse(0.86, 1.18);
             showBubble(tr('phraseKittenScratch'), 3200);
           } else {
-            const rescueSpeed = 215;
-            state.x += (dx / dist) * Math.min(dist, rescueSpeed * dt);
-            state.y += (dy / dist) * Math.min(dist, rescueSpeed * dt);
+            if (state.mode !== 'walk') applySquashImpulse(1.14, 0.88);
+            movedDist = steerEntityToward(state, kitCenterX - catWidth / 2, kitCenterY - catHeight / 2, 225, dt, 34);
             if (Math.abs(dx) > 4) state.facingLeft = dx < 0;
             state.mode = 'walk';
           }
@@ -1935,12 +2185,13 @@
             triggerHappy(pickTr('phrasesYarn'));
             chrome.runtime.sendMessage({ type: 'YARN_CATCH' }).catch(() => {});
           } else if (moveDist > 12) {
-            const chaseSpeed = 145;
-            state.x += (dx / moveDist) * Math.min(moveDist, chaseSpeed * dt);
-            state.y += (dy / moveDist) * Math.min(moveDist, chaseSpeed * dt);
+            if (state.mode !== 'walk') applySquashImpulse(1.12, 0.90);
+            movedDist = steerEntityToward(state, desired.x, desired.y, 155, dt, 46);
             if (Math.abs(dx) > 4) state.facingLeft = dx < 0;
             state.mode = 'walk';
           } else {
+            state.vx = 0;
+            state.vy = 0;
             state.facingLeft = yarn.ballX < catCenterX;
             state.mode = 'idle';
           }
@@ -1959,12 +2210,13 @@
             triggerHappy(tr('phraseLaser'));
             chrome.runtime.sendMessage({ type: 'YARN_CATCH' }).catch(() => {});
           } else if (moveDist > 10) {
-            const chaseSpeed = 175;
-            state.x += (dx / moveDist) * Math.min(moveDist, chaseSpeed * dt);
-            state.y += (dy / moveDist) * Math.min(moveDist, chaseSpeed * dt);
+            if (state.mode !== 'walk') applySquashImpulse(1.14, 0.88);
+            movedDist = steerEntityToward(state, desired.x, desired.y, 185, dt, 44);
             if (Math.abs(dx) > 4) state.facingLeft = dx < 0;
             state.mode = 'walk';
           } else {
+            state.vx = 0;
+            state.vy = 0;
             state.facingLeft = cursor.x < catCenterX;
             state.mode = 'idle';
           }
@@ -1978,15 +2230,19 @@
             triggerHappy(tr('phraseMouse'));
             chrome.runtime.sendMessage({ type: 'YARN_CATCH' }).catch(() => {});
           } else if (Math.abs(dx) > 10) {
-            const chaseSpeed = 155;
-            state.x += Math.sign(dx) * Math.min(Math.abs(dx), chaseSpeed * dt);
+            if (state.mode !== 'walk') applySquashImpulse(1.12, 0.90);
+            movedDist = steerEntityToward(state, desired.x, state.y, 165, dt, 42);
             state.facingLeft = dx < 0;
             state.mode = 'walk';
           } else {
+            state.vx = 0;
+            state.vy = 0;
             state.mode = 'idle';
           }
         } else if (state.mode === 'walk' && state.targetX === null) {
           // Guard: never run in place if walk has no target!
+          state.vx = 0;
+          state.vy = 0;
           state.mode = 'sit';
           state.modeUntil = wallNow + 1500;
         } else if (
@@ -1995,17 +2251,19 @@
           state.sleepStage === 'awake' &&
           (state.pomodoroPhase !== 'focus' || zoomies)
         ) {
-          const speed = zoomies ? 215 : 64;
-          const dx = state.targetX - state.x;
+          const speed = zoomies ? 225 : 72;
           const targetY = state.targetY !== null ? state.targetY : state.y;
+          const dx = state.targetX - state.x;
           const dy = targetY - state.y;
           const dist = Math.hypot(dx, dy);
 
-          if (dist <= Math.max(4, speed * dt) || wallNow >= state.modeUntil) {
-            if (dist <= Math.max(4, speed * dt)) {
+          if (dist <= 3.5 || wallNow >= state.modeUntil) {
+            if (dist <= 3.5) {
               state.x = state.targetX;
               state.y = targetY;
             }
+            state.vx = 0;
+            state.vy = 0;
             state.targetX = null;
             state.targetY = null;
 
@@ -2026,6 +2284,7 @@
               toyBox.catInside = true;
               state.mode = 'box';
               state.modeUntil = wallNow + 7000;
+              applySquashImpulse(1.14, 0.86);
               updateToysUI();
             } else if (state.activeToy === 'trampoline' && Math.hypot(catFeetX - trampCenterX, catFeetY - trampBottomY) < snapRadius) {
               const snap = getClampedWalkTarget(trampCenterX - catWidth / 2, trampBottomY - catHeight);
@@ -2036,6 +2295,7 @@
               toyTramp.flipUntil = wallNow + 1050;
               state.mode = 'happy';
               state.modeUntil = wallNow + 2200;
+              applySquashImpulse(0.82, 1.24); // Energetic takeoff stretch!
               spawnHearts(3);
               showBubble(tr('phraseTrampoline'), 2600);
               chrome.runtime.sendMessage({ type: 'YARN_CATCH' }).catch(() => {});
@@ -2044,16 +2304,20 @@
               state.x = snap.x;
               state.y = snap.y;
               toyBed.catSleepingInBed = true;
-              state.mode = 'sleep';
-              state.modeUntil = wallNow + 12000;
+              state.mode = 'stretch';
+              state.pendingSleepAfterStretch = true;
+              state.frameIdx = 0;
+              state.modeUntil = wallNow + 1550;
+              applySquashImpulse(1.12, 0.88);
               showBubble(tr('phraseBed'), 2800);
             } else {
+              // Gentle settling squash when coming to a stop
+              applySquashImpulse(1.06, 0.94);
               state.mode = 'sit';
               state.modeUntil = wallNow + (zoomies ? 500 : 3200 + Math.random() * 4000);
             }
           } else {
-            state.x += (dx / dist) * speed * dt;
-            state.y += (dy / dist) * speed * dt;
+            movedDist = steerEntityToward(state, state.targetX, targetY, speed, dt, zoomies ? 68 : 48);
             if (Math.abs(dx) > 2) state.facingLeft = dx < 0;
           }
         } else if (wallNow >= state.modeUntil) {
@@ -2095,45 +2359,134 @@
         spawnSweatDrop();
       }
 
-      // Fast-scroll wind gust lean
-      if (wallNow < state.windUntil && !state.isDragging && wallNow >= toyTramp.flipUntil) {
-        canvas.style.transform = `skewX(${state.windDir * 12}deg) scaleY(0.92)`;
-      } else if (state.windUntil > 0 && wallNow >= state.windUntil && !state.isDragging && wallNow >= toyTramp.flipUntil) {
+      // Reset wind lean once finished
+      if (state.windUntil > 0 && wallNow >= state.windUntil) {
         state.windUntil = 0;
-        canvas.style.transform = 'rotate(0deg)';
       }
 
       clampPosition();
-      actor.style.transform = `translate3d(${Math.round(state.x)}px, ${Math.round(state.y)}px, 0)`;
+      actor.style.transform = `translate3d(${state.x.toFixed(1)}px, ${state.y.toFixed(1)}px, 0)`;
 
-      const frameInterval =
-        state.mode === 'walk' ? (zoomies ? 85 : (state.yarnMode || state.activeToy !== 'none') ? 105 : 145) :
-        state.mode === 'music' ? 280 :
-        state.mode === 'held' ? 240 :
-        state.mode === 'happy' ? 220 :
-        state.mode === 'eat' ? 260 :
-        state.mode === 'pet' ? 320 :
-        state.mode === 'box' ? 900 :
-        state.mode === 'sleep' ? 1100 :
-        state.mode === 'yawn' ? 950 :
-        state.mode === 'focus' ? 1200 :
-        900;
+      // Determine whether cat is strolling ('walk') or sprinting ('run') based on actual velocity
+      const currentSpeed = Math.hypot(state.vx, state.vy);
+      const isRunning = state.mode === 'walk' && (currentSpeed > 115 || zoomies);
+      const renderMode = isRunning ? 'run' : state.mode;
 
-      if (now - state.lastFrameTime >= frameInterval) {
-        state.lastFrameTime = now;
-        const animFrames = FRAMES[state.mode] || FRAMES.sit;
-        state.frameIdx = (state.frameIdx + 1) % animFrames.length;
+      // Frame progression: distance-coupled for walking/running (zero ice-skating!), timed for other poses
+      if (state.mode === 'walk') {
+        const stridePxPerFrame = isRunning
+          ? Math.max(12, catScale * 8.0)
+          : Math.max(10, catScale * 5.6);
+        state.walkPhase += movedDist / stridePxPerFrame;
+        const moveFrames = FRAMES[renderMode] || FRAMES.walk;
+        state.frameIdx = Math.floor(state.walkPhase) % moveFrames.length;
+      } else {
+        const frameInterval =
+          state.mode === 'music' ? 280 :
+          state.mode === 'held' ? 240 :
+          state.mode === 'happy' ? 220 :
+          state.mode === 'eat' ? 260 :
+          state.mode === 'pet' ? 320 :
+          state.mode === 'groom' ? 420 :
+          state.mode === 'stretch' ? 520 :
+          state.mode === 'box' ? 900 :
+          state.mode === 'sleep' ? 1150 :
+          state.mode === 'yawn' ? 950 :
+          state.mode === 'focus' ? 1200 :
+          900;
+
+        if (now - state.lastFrameTime >= frameInterval) {
+          state.lastFrameTime = now;
+          const animFrames = FRAMES[state.mode] || FRAMES.sit;
+          if (state.mode === 'stretch') {
+            state.frameIdx = Math.min(animFrames.length - 1, state.frameIdx + 1);
+          } else {
+            state.frameIdx = (state.frameIdx + 1) % animFrames.length;
+          }
+        }
       }
+
+      // Natural randomized blinking (independent of pose loop)
+      if (now >= state.nextBlinkTs) {
+        state.blinkUntilTs = now + 145;
+        state.nextBlinkTs = now + 2900 + Math.random() * 3800;
+      }
+      const isNaturalBlink =
+        now < state.blinkUntilTs &&
+        (state.mode === 'sit' || state.mode === 'idle' || state.mode === 'walk' || state.mode === 'box');
+
+      // Cursor-reactive alert ears (connected inner-ear glint, zero pixel detachment!)
+      const curCenterX = state.x + catWidth / 2;
+      const curCenterY = state.y + catHeight / 2;
+      const cursorDist = Math.hypot(cursor.x - curCenterX, cursor.y - curCenterY);
+      state.earPerk = (cursorDist < 220 && state.mode !== 'sleep' && state.mode !== 'held' && state.mode !== 'box') ? 1 : 0;
+
+      // Compose unified smooth transform (breathing + spring squash & stretch + fluid walk/run + wind + flip/drag)
+      let sx = state.squashX;
+      let sy = state.squashY;
+      let ty = 0;
+      let skewX = 0;
+      let rotDeg = flipRotateDeg;
+
+      if (state.isDragging && state.dragMoved) {
+        rotDeg = state.dragTiltDeg;
+      } else if (!inFlip) {
+        if (state.mode === 'walk') {
+          if (isRunning) {
+            // Subtle aerodynamic gallop flow without jarring vertical bounce
+            const gallop = Math.sin(state.walkPhase * Math.PI * 0.5) * 0.025;
+            sx *= (1 + gallop);
+            sy *= (1 - gallop * 0.6);
+            skewX -= Math.max(-3.5, Math.min(3.5, state.vx * 0.015));
+          } else {
+            // Subtle forward weight lean matching the 4-legged walk stride
+            skewX -= Math.max(-1.8, Math.min(1.8, state.vx * 0.015));
+          }
+        } else {
+          // Gentle living chest breathing in resting & idle poses
+          const breathFreq = state.mode === 'sleep' ? 0.0017 : 0.0025;
+          const breathAmp = state.mode === 'sleep' ? 0.03 : 0.021;
+          const breath = Math.sin(now * breathFreq) * breathAmp;
+          sy *= (1 + breath);
+          sx *= (1 - breath * 0.45);
+        }
+
+        if (state.mode === 'happy') {
+          const hop = Math.abs(Math.sin(now * 0.011));
+          ty = -(hop * 5);
+        }
+
+        if (wallNow < state.windUntil) {
+          const windProgress = (state.windUntil - wallNow) / 850;
+          skewX += state.windDir * 12 * Math.sin(windProgress * Math.PI);
+          sy *= 0.94;
+        }
+      }
+
+      const transforms = [];
+      if (ty !== 0) transforms.push(`translateY(${ty.toFixed(1)}px)`);
+      if (rotDeg !== 0) transforms.push(`rotate(${rotDeg.toFixed(1)}deg)`);
+      if (skewX !== 0) transforms.push(`skewX(${skewX.toFixed(1)}deg)`);
+      if (Math.abs(sx - 1) > 0.002 || Math.abs(sy - 1) > 0.002) {
+        transforms.push(`scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`);
+      }
+      canvas.style.transform = transforms.length ? transforms.join(' ') : 'none';
+
+      state.prevMode = state.mode;
 
       renderFrame(
         canvas,
-        state.mode,
+        renderMode,
         state.frameIdx,
         state.color,
         state.facingLeft,
         state.equippedHat,
         state.equippedSweater,
-        state.equippedAccessory
+        state.equippedAccessory,
+        {
+          blink: isNaturalBlink,
+          earPerk: state.earPerk
+        }
       );
 
       updateKitten(now, dt);

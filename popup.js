@@ -91,6 +91,7 @@
   const hideSiteBtn = document.getElementById('hideSiteBtn');
   const freeDragToggle = document.getElementById('freeDragToggle');
   const freeRoamToggle = document.getElementById('freeRoamToggle');
+  const silentModeToggle = document.getElementById('silentModeToggle');
   const advancedToggleBtn = document.getElementById('advancedToggleBtn');
   const advancedArrow = document.getElementById('advancedArrow');
   const advancedPanel = document.getElementById('advancedPanel');
@@ -1195,7 +1196,7 @@
       'hasKitten', 'kittenEnabled',
       'catScale',
       'yarnMode',
-      'visible', 'hiddenDomains', 'allowFreeDrag', 'allowFreeRoam',
+      'visible', 'silentMode', 'hiddenDomains', 'allowFreeDrag', 'allowFreeRoam',
       'tabsClosed', 'fish', 'xp', 'level', 'stats',
       'dailyQuests', 'dailyStreak', 'releaseGiftClaimed', 'minigameCooldownUntil', 'achievements', 'shopPurchasesCount',
       'sleepyDomains', 'sleepyLimitMinutes', 'isActiveSiteSleepy', 'sleepySinceTs',
@@ -1237,6 +1238,16 @@
       hiddenDomains = Array.isArray(data.hiddenDomains) ? data.hiddenDomains : [];
       freeDragToggle.checked = Boolean(data.allowFreeDrag);
       freeRoamToggle.checked = Boolean(data.allowFreeRoam);
+      if (silentModeToggle) {
+        silentModeToggle.checked = Boolean(data.silentMode);
+        if (chrome.storage.sync) {
+          chrome.storage.sync.get(['silentMode'], (syncData) => {
+            if (!chrome.runtime.lastError && syncData && typeof syncData.silentMode === 'boolean') {
+              silentModeToggle.checked = syncData.silentMode;
+            }
+          });
+        }
+      }
       tabsClosedEl.textContent = String(data.tabsClosed || 0);
       fishCount = data.fish || 0;
       currentXp = data.xp || 0;
@@ -1283,6 +1294,12 @@
   });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'sync') {
+      if (changes.silentMode && silentModeToggle) {
+        silentModeToggle.checked = Boolean(changes.silentMode.newValue);
+      }
+      return;
+    }
     if (areaName !== 'local') return;
     if (changes.lang && changes.lang.newValue) { lang = changes.lang.newValue; applyTranslations(); }
     if (changes.catName) {
@@ -1333,6 +1350,7 @@
     }
     if (changes.allowFreeDrag) freeDragToggle.checked = Boolean(changes.allowFreeDrag.newValue);
     if (changes.allowFreeRoam) freeRoamToggle.checked = Boolean(changes.allowFreeRoam.newValue);
+    if (changes.silentMode && silentModeToggle) silentModeToggle.checked = Boolean(changes.silentMode.newValue);
     if (changes.sleepyDomains) { sleepyDomains = changes.sleepyDomains.newValue || []; renderSleepyChips(); renderCurrentSiteRow(); }
     if (changes.sleepyLimitMinutes) { sleepyLimitMinutes = Number(changes.sleepyLimitMinutes.newValue) || 5; sleepyLimitSelect.value = String(sleepyLimitMinutes); }
     if (changes.isActiveSiteSleepy) isActiveSiteSleepy = Boolean(changes.isActiveSiteSleepy.newValue);
@@ -1449,6 +1467,17 @@
     chrome.storage.local.set({ allowFreeRoam: freeRoamToggle.checked });
     moodText.textContent = freeRoamToggle.checked ? tr('moodFreeRoamOn') : tr('moodFreeRoamOff');
   });
+
+  if (silentModeToggle) {
+    silentModeToggle.addEventListener('change', () => {
+      const enabled = silentModeToggle.checked;
+      chrome.storage.local.set({ silentMode: enabled });
+      if (chrome.storage.sync) {
+        try { chrome.storage.sync.set({ silentMode: enabled }); } catch (_) {}
+      }
+      moodText.textContent = enabled ? tr('moodSilentModeOn') : tr('moodSilentModeOff');
+    });
+  }
 
   advancedToggleBtn.addEventListener('click', () => {
     const isHidden = advancedPanel.classList.toggle('hidden');
@@ -1597,7 +1626,7 @@
       // Subtle footer badge
       c.globalAlpha = 0.72;
       c.font = '700 14px system-ui, -apple-system, Segoe UI, sans-serif';
-      c.fillText('TabCat v1.0  •  Pixel Browser Pet 🐾', 300, 372);
+      c.fillText('TabCat v1.1  •  Pixel Browser Pet 🐾', 300, 372);
       c.globalAlpha = 1;
 
       const safeFile = displayName.toLowerCase().replace(/[^a-z0-9_-]+/g, '') || 'tabcat';
@@ -1618,7 +1647,7 @@
   if (exportSaveBtn) {
     exportSaveBtn.addEventListener('click', () => {
       chrome.storage.local.get(null, (allData) => {
-        const blob = new Blob([JSON.stringify({ app: 'TabCat', version: '1.0.0', data: allData }, null, 2)], {
+        const blob = new Blob([JSON.stringify({ app: 'TabCat', version: '1.1', data: allData }, null, 2)], {
           type: 'application/json'
         });
         const url = URL.createObjectURL(blob);
